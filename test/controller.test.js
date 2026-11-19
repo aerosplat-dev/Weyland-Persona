@@ -18,7 +18,7 @@ function setup({ names = { a: 'Alice' }, activeId = 'a', native = {}, positionDe
         lockPosition: () => { calls.push(['lock']); state.positionDefault = false; },
         setSpeciesScanText: (t) => { calls.push(['species', t]); state.species = t; },
         saveSettings: () => calls.push(['save']),
-        renderFields: (r) => { state.rendered = r; },
+        renderFields: (r) => { calls.push(['render']); state.rendered = r; },
     };
     const controller = createController({ store, host });
     const count = (name) => calls.filter((c) => c[0] === name).length;
@@ -155,4 +155,149 @@ test('description containing our markers is stable across refreshes', () => {
     assert.equal(t.count('write'), 0);
     assert.equal(t.count('save'), 0);
     assert.equal(t.state.native.a, assemblePersonaBlock(toRecord({ description: 'x\n\n' + END_MARKER })));
+});
+
+// Finding 1(b): a stale store must never overwrite native text written outside the panel.
+test('edit after an outside native write keeps the outside text and drops the stale patch', () => {
+    const t = setup({ native: { a: 'Tall.' } });
+    t.controller.refresh();
+    // e.g. the official QR's /dom value=... [id="persona_description"] going through core, not the panel
+    t.state.native.a = '[USER INFO]\nName: Kai\nSpecies: Fox';
+    t.calls.length = 0;
+    t.controller.edit({ species: 'Kitsune' });
+    assert.ok(t.state.native.a.includes('[USER INFO]\nName: Kai\nSpecies: Fox'));
+    assert.ok(!t.state.native.a.includes('Kitsune'));
+    assert.equal(t.store.get('a').species, '');
+    assert.equal(t.store.get('a').description, '[USER INFO]\nName: Kai\nSpecies: Fox');
+    assert.equal(t.count('render'), 1);
+    assert.equal(t.state.rendered.description, '[USER INFO]\nName: Kai\nSpecies: Fox');
+    assert.equal(t.state.species, '');
+});
+
+test('stale edit keeps a stored excluded history', () => {
+    const t = setup({ native: { a: 'Tall.' } });
+    t.controller.refresh();
+    t.controller.edit({ history: 'A1 secret' });
+    t.controller.edit({ historyExcluded: true });
+    t.state.native.a = 'Rewritten outside.';
+    t.controller.edit({ species: 'Kitsune' });
+    const rec = t.store.get('a');
+    assert.equal(rec.description, 'Rewritten outside.');
+    assert.equal(rec.history, 'A1 secret');
+    assert.equal(rec.historyExcluded, true);
+    assert.equal(rec.species, '');
+});
+
+test('the edit after a dropped stale patch applies normally', () => {
+    const t = setup({ native: { a: 'Tall.' } });
+    t.controller.refresh();
+    t.state.native.a = 'Outside.';
+    t.controller.edit({ species: 'Kitsune' });
+    t.calls.length = 0;
+    t.controller.edit({ species: 'Kitsune' });
+    assert.equal(t.store.get('a').species, 'Kitsune');
+    assert.equal(t.store.get('a').description, 'Outside.');
+    assert.ok(t.state.native.a.includes('SPECIES: Kitsune'));
+    assert.ok(t.state.native.a.includes('Outside.'));
+    assert.equal(t.count('render'), 0);
+});
+
+// Finding 2 (scoped: the stale path above must render, per finding 1(b)).
+test('edit never renders on a persona without a stored record', () => {
+    const t = setup({ native: { a: 'Hand written.' } });
+    t.controller.edit({ species: 'Kitsune ' });
+    assert.equal(t.count('render'), 0);
+    assert.equal(t.state.rendered, null);
+    assert.equal(t.store.get('a').species, 'Kitsune');
+    assert.equal(t.store.get('a').description, 'Hand written.');
+});
+
+test('edit never renders when the store matches the native text', () => {
+    const t = setup({ native: { a: 'Tall.' } });
+    t.controller.refresh();
+    t.calls.length = 0;
+    t.controller.edit({ species: 'Kitsune ' });
+    t.controller.edit({ species: 'Kitsune D' });
+    assert.equal(t.count('render'), 0);
+    assert.equal(t.store.get('a').species, 'Kitsune D');
+});
+
+// Finding 3: pending duplicates.
+function alexWithSecret() {
+    const t = setup({ names: { a: 'Alex' }, native: { a: 'Tall.' } });
+    t.controller.refresh();
+    t.controller.edit({ history: 'A1 secret' });
+    t.controller.edit({ historyExcluded: true });
+    return t;
+}
+
+test('cancelled duplicate then Create with the same name does not seed', () => {
+    const t = alexWithSecret();
+    t.controller.noteDuplicateClicked(); // user cancels core's confirm: nothing else happens
+    t.state.names = { a: 'Alex', n: 'Alex' }; // core's createDummyPersona: new id, description ''
+    t.state.activeId = 'n';
+    t.controller.refresh();
+    const rec = t.store.get('n');
+    assert.equal(rec.history, '');
+    assert.equal(rec.historyExcluded, false);
+});
+
+test('confirmed duplicate seeds the excluded section', () => {
+    const t = alexWithSecret();
+    t.controller.noteDuplicateClicked();
+    t.state.names = { a: 'Alex', n: 'Alex' };
+    t.state.activeId = 'n';
+    t.state.native.n = t.state.native.a;
+    t.controller.refresh();
+    const rec = t.store.get('n');
+    assert.equal(rec.history, 'A1 secret');
+    assert.equal(rec.historyExcluded, true);
+    assert.equal(rec.description, 'Tall.');
+});
+
+test('repeated duplicate clicks keep only the newest snapshot', () => {
+    const t = alexWithSecret();
+    t.controller.noteDuplicateClicked(); // cancelled
+    t.controller.edit({ description: 'Taller.' });
+    t.controller.edit({ history: 'A2 secret' });
+    t.controller.noteDuplicateClicked(); // confirmed
+    const oldNative = assemblePersonaBlock(toRecord({ description: 'Tall.' }));
+    // A persona whose native text equals the first (cancelled) snapshot must not be seeded.
+    t.state.names = { a: 'Alex', o: 'Alex' };
+    t.state.activeId = 'o';
+    t.state.native.o = oldNative;
+    t.controller.refresh();
+    assert.equal(t.store.get('o').history, '');
+    t.state.names = { a: 'Alex', o: 'Alex', n: 'Alex' };
+    t.state.activeId = 'n';
+    t.state.native.n = t.state.native.a;
+    t.controller.refresh();
+    const rec = t.store.get('n');
+    assert.equal(rec.description, 'Taller.');
+    assert.equal(rec.history, 'A2 secret');
+    assert.equal(rec.historyExcluded, true);
+});
+
+test('a duplicate with empty native text is never seeded', () => {
+    const t = setup({ names: { a: 'Alex' } });
+    t.controller.refresh();
+    t.controller.edit({ history: 'Only secret' });
+    t.controller.edit({ historyExcluded: true });
+    assert.equal(t.state.native.a, '');
+    t.controller.noteDuplicateClicked();
+    t.state.names = { a: 'Alex', n: 'Alex' };
+    t.state.activeId = 'n';
+    t.state.native.n = '';
+    t.controller.refresh();
+    assert.equal(t.store.get('n').history, '');
+});
+
+test('duplicate click on a non-persona avatar records nothing', () => {
+    const t = setup({ names: { a: 'Alex' }, activeId: 'toString' });
+    t.controller.noteDuplicateClicked();
+    assert.deepEqual(t.calls, []);
+    t.state.names = { a: 'Alex', n: 'Alex' };
+    t.state.activeId = 'n';
+    t.controller.refresh();
+    assert.equal(t.store.get('n').history, '');
 });

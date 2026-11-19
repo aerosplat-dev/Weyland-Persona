@@ -21,12 +21,21 @@ function logError(what, error) {
     console.error(`${LOG_PREFIX} ${what} failed.`, error);
 }
 
+/** True while our own dispatchInput runs, so the description listener can tell our writes from others'. */
+let selfWriting = false;
+
 /** Writes through core's own textarea + input handler, which updates and saves the persona. */
 function dispatchInput(id, value) {
     const element = document.getElementById(id);
     if (!element) throw new Error(`#${id} not found`);
     element.value = value;
-    element.dispatchEvent(new Event('input', { bubbles: true }));
+    const wasSelfWriting = selfWriting;
+    selfWriting = true;
+    try {
+        element.dispatchEvent(new Event('input', { bubbles: true }));
+    } finally {
+        selfWriting = wasSelfWriting;
+    }
 }
 
 function setSpeciesScanText(text) {
@@ -96,6 +105,19 @@ if (yourName) {
     new MutationObserver(queueRefresh).observe(yourName, { childList: true, characterData: true, subtree: true });
 } else {
     console.warn(`${LOG_PREFIX} #your_name not found; persona switches won't reload the fields.`);
+}
+
+// Anything else that writes the native description through core's input path (e.g. the official QR set's
+// LALib `/dom action=value … [id="persona_description"]`) leaves the fields stale: reload them, native wins.
+// Bound with jQuery so writers using jQuery's .trigger('input') are seen too (native dispatches reach it as well).
+// Our own writes are skipped: a refresh then would re-render trimmed values while the user types.
+const nativeDescription = $('#persona_description');
+if (nativeDescription.length) {
+    nativeDescription.on('input', () => {
+        if (!selfWriting) queueRefresh();
+    });
+} else {
+    console.warn(`${LOG_PREFIX} #persona_description not found; outside edits won't reload the fields.`);
 }
 
 // Capture phase, so this runs before core's own duplicate handler on the same button.
