@@ -1,16 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createKeyMatcher } from '../lib/keyMatch.js';
+import { parseRegexFromString } from './helpers.js';
 
-// Verbatim copy of core parseRegexFromString (public/scripts/world-info.js).
-function parseRegexFromString(input) {
-    let match = input.match(/^\/([\w\W]+?)\/([gimsuy]*)$/);
-    if (!match) return null;
-    let [, pattern, flags] = match;
-    if (pattern.match(/(^|[^\\])\//)) return null;
-    pattern = pattern.replace('\\/', '/');
-    try { return new RegExp(pattern, flags); } catch (e) { return null; }
-}
 const substituteParams = s => s.replaceAll('{{user}}', 'Alex');
 const make = (cs = false, ww = true) => createKeyMatcher({ substituteParams, parseRegexFromString, getCaseSensitive: () => cs, getMatchWholeWords: () => ww });
 const m = make();
@@ -27,10 +19,12 @@ test('case-sensitive entry respects case', () => {
     assert.equal(make(true).firstActivatingKey({ key: ['kitsune'] }, 'Kitsune'), null);
 });
 test('multi-word key uses substring match', () => assert.equal(m.firstActivatingKey({ key: ['dragon girl'] }, 'Dragon Girl'), 'dragon girl'));
-test('regex key', () => assert.equal(m.firstActivatingKey({ key: ['/^moth/i'] }, 'Moth Folk'), '/^moth/i'));
+test('regex key', () => assert.equal(m.firstActivatingKey({ key: ['/moth/i'] }, 'Moth Folk'), '/moth/i'));
+test('anchored regex key does not match (core scans MATCHER + species)', () => assert.equal(m.firstActivatingKey({ key: ['/^moth/i'] }, 'Moth Folk'), null));
 test('macro key is substituted', () => assert.equal(m.firstActivatingKey({ key: ['{{user}}'] }, 'Alex'), '{{user}}'));
-test('empty and whitespace keys never match', () => {
-    assert.equal(m.firstActivatingKey({ key: ['', '   '] }, 'Moth'), null);
+test('empty and whitespace keys behave as core', () => {
+    assert.equal(m.firstActivatingKey({ key: [''] }, 'Moth'), null);
+    assert.equal(m.firstActivatingKey({ key: ['   '] }, 'Moth'), '   ');
 });
 test('AND_ANY needs a secondary on the species text', () => {
     const e = { key: ['Eastern', 'eastern'], keysecondary: ['draconid', 'drake'], selective: true, selectiveLogic: 0 };
@@ -51,6 +45,6 @@ test('non-selective entry ignores secondaries', () => {
 });
 test('species with regex-special characters', () => {
     assert.equal(m.firstActivatingKey({ key: ['moth'] }, '(Moth) [Folk]'), 'moth');
-    assert.doesNotThrow(() => m.firstActivatingKey({ key: ['(moth)'] }, '(Moth) [Folk]'));
+    assert.equal(m.firstActivatingKey({ key: ['(moth)'] }, '(Moth) [Folk]'), '(moth)');
     assert.doesNotThrow(() => m.firstActivatingKey({ key: ['[folk'] }, '(Moth) [Folk]'));
 });

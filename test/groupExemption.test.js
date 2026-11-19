@@ -1,16 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createKeyMatcher } from '../lib/keyMatch.js';
+import { parseRegexFromString } from './helpers.js';
 import { exemptSpeciesEntries, SYNTHETIC_GROUP_TAG } from '../lib/groupExemption.js';
 
-function parseRegexFromString(input) {
-    let match = input.match(/^\/([\w\W]+?)\/([gimsuy]*)$/);
-    if (!match) return null;
-    let [, pattern, flags] = match;
-    if (pattern.match(/(^|[^\\])\//)) return null;
-    pattern = pattern.replace('\\/', '/');
-    try { return new RegExp(pattern, flags); } catch (e) { return null; }
-}
 const sp = s => s.replaceAll('{{user}}', 'Alex');
 const m = createKeyMatcher({ substituteParams: sp, parseRegexFromString, getCaseSensitive: () => false, getMatchWholeWords: () => true });
 const E = (key, group, extra = {}) => ({ key, group, ...extra });
@@ -52,4 +45,14 @@ test('blank species changes nothing', () => {
     const list = [E(['kitsune'], 'G')];
     assert.equal(exemptSpeciesEntries([list], '   ', m, sp), 0);
     assert.equal(list[0].group, 'G');
+});
+test('synthetic tag uses the resolved key', () => {
+    const list = [E(['vampire'], 'V'), E(['Vampire '], 'V')];
+    exemptSpeciesEntries([list], 'Vampire', m, sp);
+    assert.equal(list[0].group, list[1].group);
+});
+test('commas in a regex key cannot split the synthetic group', () => {
+    const list = [E(['/a{1,3}/'], 'G')];
+    assert.equal(exemptSpeciesEntries([list], 'caaat', m, sp), 1);
+    assert.equal(list[0].group.split(/,\s*/).length, 1);
 });
