@@ -72,3 +72,11 @@ test('normalizeAge rejects out-of-range and non-integers', () => {
         assert.deepEqual(normalizeAge(bad), { ok: false }, bad);
     }
 });
+test('toRecord accepts only integer ages in the macro range', () => {
+    for (const age of [18, 91, 21.5, NaN, Infinity, -1, 0]) {
+        assert.equal(toRecord({ age }).age, null, String(age));
+        assert.ok(!assemblePersonaBlock({ age, species: 'Elf' }).includes('AGE:'), String(age));
+    }
+    assert.equal(toRecord({ age: 19 }).age, 19);
+    assert.equal(toRecord({ age: 90 }).age, 90);
+});

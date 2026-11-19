@@ -1,9 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-    assemblePersonaBlock, toRecord, EMPTY_RECORD, END_MARKER, HISTORY_OPEN, HISTORY_CLOSE,
+    assemblePersonaBlock, toRecord, EMPTY_RECORD, END_MARKER, HISTORY_OPEN, HISTORY_CLOSE, SECRETS_BLOCK,
 } from '../lib/format.js';
 import { parsePersonaBlock } from '../lib/parse.js';
+import { reconcile } from '../lib/reconcile.js';
 
 const full = {
     fullName: 'Alexander Dawson', age: 21, gender: 'Male', pronouns: 'he/him', species: 'Hellhound',
@@ -49,4 +50,35 @@ test('CRLF input parses like LF', () => {
 test('empty text gives EMPTY_RECORD', () => {
     assert.deepEqual(parsePersonaBlock(''), { ...EMPTY_RECORD });
     assert.deepEqual(parsePersonaBlock('  \n '), { ...EMPTY_RECORD });
+});
+test('a trailing secrets paragraph without a history block stays in description', () => {
+    const t = 'Tall.\n\n' + SECRETS_BLOCK;
+    assert.equal(parsePersonaBlock(t).description, t);
+    assert.equal(parsePersonaBlock(t + '\n\n' + END_MARKER).description, t);
+    const { record, nativeText } = reconcile(null, t);
+    assert.equal(record.description, t);
+    assert.equal(reconcile(record, nativeText).nativeText, nativeText);
+});
+test('secrets after a history block are still stripped', () => {
+    const t = `Tall.\n\n${HISTORY_OPEN}\nPast.\n${HISTORY_CLOSE}\n\n${SECRETS_BLOCK}\n\n${END_MARKER}`;
+    assert.deepEqual(parsePersonaBlock(t), toRecord({ description: 'Tall.', history: 'Past.' }));
+});
+test('a repeated header label leaves the paragraph in description', () => {
+    for (const head of [
+        'SPECIES: Elf\nSPECIES: Moth',
+        'FULL NAME: A\nFULL NAME: B',
+        'GENDER: Male\nGENDER: Female',
+        'AGE: {{getvar::21YO}} ({{getvar::MCY}})\nAGE: {{getvar::30YO}} ({{getvar::MCY}})',
+        'PRONOUNS: he/him\nPRONOUNS: they/them',
+        'GENDER: Male\nPRONOUNS: he/him',
+        'PRONOUNS: he/him\nGENDER: Male',
+        'GENDER: Male (he/him)\nPRONOUNS: they/them',
+    ]) {
+        const t = head + '\n\nTall.';
+        assert.deepEqual(parsePersonaBlock(t), toRecord({ description: t }), head);
+    }
+});
+test('lone CR line breaks parse like LF', () => {
+    const lf = assemblePersonaBlock(full);
+    assert.deepEqual(parsePersonaBlock(lf.replace(/\n/g, '\r')), parsePersonaBlock(lf));
 });
