@@ -112,14 +112,20 @@ eventSource.on(eventTypes.APP_READY, () => {
     safeRefresh();
 });
 
-// clearChat() drops every extension prompt on a chat change; put the species scan text back.
-eventSource.on(eventTypes.CHAT_CHANGED, () => {
+/** Puts the species scan text back after core's clearChat() dropped every extension prompt. Not a refresh. */
+function reapplySpeciesScanText() {
     try {
         setSpeciesScanText(controller.getActiveSpecies());
     } catch (error) {
         logError('Restoring the species scan text', error);
     }
-});
+}
+
+// CHAT_CHANGED covers core's pre-cache scan after a chat change; GENERATION_AFTER_COMMANDS covers
+// clearChat() calls that emit no CHAT_CHANGED (e.g. saving a character, assistant-chat import),
+// and runs before the generation's World Info scan.
+eventSource.on(eventTypes.CHAT_CHANGED, reapplySpeciesScanText);
+eventSource.on(eventTypes.GENERATION_AFTER_COMMANDS, reapplySpeciesScanText);
 
 // Runs exactly once per payload: the entries are fresh per-scan copies, and a second pass
 // would stack another synthetic-group suffix onto the same entries.
