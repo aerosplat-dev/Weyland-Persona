@@ -1,0 +1,339 @@
+# Weyland-Persona: structured personas and persona-aware World Info
+
+**Date:** 2026-11-19
+
+## Why
+
+A Weyland Tavern persona today is one free-text box. Two things go wrong because of that.
+
+1. **The persona's species never reaches World Info.** World Info only scans chat history (plus
+   per-entry opt-in sources). Species keywords rarely come up naturally in roleplay, so the
+   species lore the model needs to judge when the persona's species matters is usually missing.
+   The per-entry "Persona Description" matching toggle can't fix this: it's per entry, and the
+   official Weyland lorebooks must never be modified by users.
+2. **Personas have no structure.** Name, age, species, etc. are typed ad hoc. Age in particular
+   should scale with the scenario's school year, which only works through Weyland's
+   `{{getvar::NNYO}}` macros, and most users don't know they exist.
+
+Also: persona history usually lives in a persona-bound lorebook, away from the persona page; and
+the persona block has a start marker (the official "Persona Marker") but no end marker, unlike NPC
+character info.
+
+## Goals
+
+- The persona's species is part of every World Info scan, so matching entries in **any** active
+  lorebook (official or user-made) activate as if the species had been mentioned in chat.
+- The persona's own species lore loads **outside** its inclusion group, so it never stops another
+  species' lore (mentioned in chat) from loading, and never loads twice.
+- A structured persona editor (Full Name, Age, Gender, Pronouns, Species, Description,
+  Relationships, History) whose output is one assembled persona block in a fixed format, closed by
+  an end marker.
+- **Backward compatible by construction:** the assembled block is stored in SillyTavern's native
+  persona description. The on-disk format of personas doesn't change. With the extension disabled,
+  the assembled text simply shows up in the native box, and everything that reads the native
+  description (core prompt building, Text Completion, Weyland-LTM, WeyPhone, WorldInfoMonitor,
+  native persona Backup/Restore, the official Persona Marker QR) sees the full block.
+
+## Non-goals
+
+- **No change to how `{{user}}` resolves.** `{{user}}` stays the persona's top-level name. Full
+  Name is only text inside the persona block.
+- **No keyword/vector loading for History or Relationships.** Both are plain always-on text when
+  filled in and not excluded. Deep, dynamically-loaded history belongs in SillyTavern's native
+  persona-bound lorebook (globe button), which this extension leaves alone.
+- **No per-persona Position choice.** Weyland's prompt works best with the persona in its default
+  slot, directly after the official Persona Marker, so the extension locks it there (operator
+  decision).
+- **No changes to the official Persona Marker.** It is set by the official `PP&PPPLimiters` QR on
+  chat change. It goes stale after a mid-chat persona switch; that's existing official behaviour,
+  out of scope.
+
+## Anti-goals (would make this a failure even if it "works")
+
+- **Modifying any lorebook file**, or the cached in-memory World Info data shared with the editor.
+  All World Info changes are per-scan, on the per-scan entry copies only.
+- **Transient swaps of persona state during generation.** The native description holds the
+  assembled block persistently, written only in response to the user's edits / reconciliation.
+  Never temporarily swap `power_user.persona_description` around a generation: debounced settings
+  saves can persist the swapped value (the same class of bug as this project's past chat-array
+  autosave incident).
+- **Losing user text.** Excluded sections are never discarded, including when native text wins a
+  reconciliation (§4).
+- **Loading an entry twice**, or letting the persona's species crowd another species out of its
+  inclusion group.
+- **Touching core SillyTavern or other extensions' source.** Runtime DOM additions/hiding in the
+  persona panel are fine; editing `index.html`/`personas.js`/`world-info.js` is not.
+
+## Constraints
+
+- Client-side SillyTavern extension, fork core version 1.13.3. Uses only events/APIs that exist
+  there.
+- Lives in `SillyTavern/data/default-user/extensions/Weyland-Persona/` as its **own nested git
+  repo** (never commit to the parent WeylandTavern repo). It must not hardcode its install path
+  (no `'third-party/Weyland-Persona'` strings); derive it at runtime (e.g. from `import.meta.url`)
+  so it keeps working if later promoted to the bundled tree.
+- House conventions: `MODULE_NAME` constant = manifest `display_name`, used as log/toastr prefix and
+  `extension_settings` key; `defaultSettings` + `getSettings()` that `structuredClone()`s and
+  back-fills; one unique DOM prefix (`wtp-`); `manifest.json` with `author: "Weyland University"`,
+  semver `1.0.0`, `auto_update: false`.
+- UI uses SillyTavern's own CSS classes (`text_pole`, `menu_button`, inline labels, etc.) so it
+  matches whatever theme is active. No bespoke modal.
+
+## Design
+
+### 1. Species in World Info scanning
+
+- The Species field's text (trimmed) is registered as a scan-only extension prompt:
+  `setExtensionPrompt(<key>, species, extension_prompt_types.NONE, 0, /*scan*/ true)`.
+  `checkWorldInfo` (`public/scripts/world-info.js` ~4320) adds every `scan: true` extension prompt
+  to the scan buffer, for every entry and independent of each entry's scan depth. Position `NONE`
+  means it is never placed in the prompt sent to the LLM.
+- Effect on the official lorebook: a Kitsune persona makes "kitsune" visible to every scan, so
+  `Kitsune Lore` (keyword-activated) loads. If `{{char}}` carries the Kitsune tag, `Kitsune Lore`'s
+  own tag-exclude filter blocks it and the constant `Kitsune Trait` already covers it. No tag logic
+  in this extension.
+- A custom species ("Moth Folk") is scanned the same way and matches whatever the user's own
+  lorebooks key on it. If nothing matches, nothing happens.
+- The extension prompt is updated whenever the active persona changes, the Species field changes,
+  or the chat changes; cleared when there is no species.
+- This part needs the extension enabled (with it disabled, Species is just text in the block).
+
+### 2. Inclusion-group exemption for the persona's species
+
+- On `WORLDINFO_ENTRIES_LOADED` (emitted in `getSortedEntries()` ~4203 with
+  `{ globalLore, characterLore, chatLore, personaLore }`), for each entry in all four arrays that
+  has a non-empty `group`: if the entry **would activate on the species text alone** — a primary
+  key matches the species text (haystack = species text, needle = key) **and** its secondary keys
+  pass its `selectiveLogic` (AND_ANY / AND_ALL / NOT_ANY / NOT_ALL, `world-info.js` ~4526–4580)
+  against the species text alone — move it out of its group(s) into a per-scan synthetic group named
+  after the original group **and the first of its keys that matched**
+  (`<group>::wtp::<matched key, lowercased>`, one per original group name, preserving
+  `groupOverride`/`groupWeight`) *(my call)*.
+  - Entries matched by **different** species words land in different synthetic groups, so a hybrid
+    species loads every matching lore: "Kitsune Draconid" → `Kitsune Lore` and `Draconid Lore`,
+    although both live in "Species Lore".
+  - Entries matched by the **same** word still compete with each other exactly as their group
+    intended: the `Vampire` group's Summer-focused (prioritized) and generic trait variants are
+    both keyed `vampire`, so only the prioritized one loads. A plain "delete `group`" would let such
+    variants double-load.
+  - Entries with no inclusion group (e.g. `Incubus and Succubus Lore`) need nothing; they activate
+    normally from the scan text.
+  - Worked example, species "Demonid (Incubus)": the whole-word scan finds `demonid` and `incubus`
+    (parentheses count as word boundaries). `Demonid Lore` (Species Lore group) moves to
+    `Species Lore::wtp::demonid`; `Incubus and Succubus Lore` (no group) just activates. Each is
+    still blocked by its own tag-exclude filter if `{{char}}` carries the matching tag.
+  - Secondary keys matter: `Eastern Draconid Lore` is primary `eastern` AND ANY secondary
+    (`draconid`, `drake`, `dragon`, ...). Species "Eastern Draconid" satisfies both on its own →
+    exempted (and `Draconid Lore` too, via `draconid` — different word, so both load). Species
+    "Eastern Kitsune" matches the primary only → **not** exempted; the entry stays in its normal
+    group and activates only if chat supplies a secondary key, exactly as it would without the
+    extension.
+- Why another species from chat still loads: the original group still holds every other entry, so
+  its one slot is still available. The engine's "group already activated" check
+  (`filterByInclusionGroups`, ~4929) compares exact group names, so the moved entries don't count
+  against the original group.
+- These entry objects are fresh per-scan copies (`.map(({uid, ...rest}) => ({uid, world, ...rest}))`),
+  so changing a top-level field affects only that scan. Do **not** mutate nested objects
+  (`key`, `characterFilter`, ...), which are shared with the cache.
+- Key matching must mirror `WorldInfoBuffer.matchKeys` (~333): `substituteParams` on the key,
+  regex keys (`parseRegexFromString`), per-entry `caseSensitive`/`matchWholeWords` falling back to
+  the global settings, same whole-word boundary regex. Secondary-key (selective) logic is left to
+  the engine.
+- Result: the persona's species entry activates outside the original group (so it doesn't use that
+  group's one slot), another species mentioned in chat can still win it, and the engine's own
+  `allActivatedEntries` (keyed `world.uid`) guarantees no entry activates twice.
+- Known side effect: `getSortedEntries` hashes entries *after* this event, so a changed `group`
+  changes that entry's hash; sticky/cooldown state for an exempted entry resets when the persona's
+  species changes (affects e.g. uid 18 "Makohire Reproduction", sticky 4). Accepted.
+- **Operator-approved scope:** applies to entries in *any* inclusion group, not only one named
+  "Species Lore", so it works for custom lorebooks and survives renames of the official group.
+
+### 3. Fields and storage
+
+The extension keeps the editable fields per persona in
+`extension_settings['Weyland-Persona'].personas[<avatarId>]`:
+
+| Field | Type | Notes |
+|---|---|---|
+| `fullName` | string | |
+| `age` | integer or empty | 19–90 inclusive. Weyland's `SetSchoolYear` (`quick-reply-ext/index.js` ~2246) only defines `19YO`..`90YO`. Invalid input is rejected in the UI, not silently clamped. |
+| `gender` | string | |
+| `pronouns` | string | |
+| `species` | string | Feeds §1/§2. |
+| `description` | string | The free-text description (the extension's own Description field). |
+| `relationships` | string | |
+| `relationshipsExcluded` | boolean | Text is kept; block omitted from the native text. |
+| `history` | string | |
+| `historyExcluded` | boolean | Text is kept; block omitted from the native text. |
+
+The **native** persona description (`power_user.persona_description` /
+`power_user.persona_descriptions[avatarId].description`) holds the **assembled block** (§5). It is
+the extension's output and the persistent, backward-compatible form of the persona.
+
+- Write the native description through core's own path: set `#persona_description`'s value and
+  dispatch `input`, so `onPersonaDescriptionInput` (`personas.js` ~1131) updates both
+  `power_user.persona_description` and the per-persona object, refreshes the token counter and the
+  persona list preview, and calls `saveSettingsDebounced()`. This only targets the **active**
+  persona, which is the only one the panel edits.
+- Do **not** add keys to `power_user.persona_descriptions[avatarId]`: core rebuilds that object from
+  a fixed field list in several places (e.g. `duplicatePersona` ~1772, `script.js` ~6857), which
+  would silently drop them.
+- Lifecycle: deleting a persona removes its stored fields; renaming changes nothing (avatar id is
+  stable); duplicating is handled by reconciliation (§4) — the new persona's native text is read
+  back. If the builder can detect the duplicate's source, copy the source's excluded sections too
+  *(my call; nice-to-have)*. 1.13.3 emits no persona lifecycle events (`events.js` has none).
+
+### 4. Reconciliation: native text wins (operator decision)
+
+Whenever a persona becomes active (and on startup for the active persona), compare its native
+description with what §5 would assemble from the stored fields.
+
+- **Match** → nothing to do.
+- **No stored fields, native text present** (existing personas, duplicates, restores from another
+  device, new install) → read the native text back into fields (below), then write the assembled
+  result. For a pre-existing hand-written persona this means the whole text lands in Description
+  and the native text gains only the end marker.
+- **Stored fields exist but differ** (edited while the extension was disabled, restored backup,
+  etc.) → **native text wins**: read it back into the fields, overwriting the stored non-excluded
+  values.
+- **Excluded sections are never dropped.** If a section is excluded in storage and the native text
+  has no such block, keep the stored text and its excluded flag untouched; it gets written into the
+  native text only when the user unticks Exclude. If the native text *does* contain that block, the
+  native block wins: it becomes the field's text and the section is no longer excluded *(my call —
+  native text wins)*.
+- A non-excluded section that's missing from the native text becomes empty (the user removed it
+  outside the extension) *(my call — native text wins)*.
+- Read-back parses the extension's own deterministic format (§5): header lines by their labels
+  (`FULL NAME:`, `AGE: {{getvar::NNYO}} …`, `GENDER: g (p)` / `GENDER: g` / `PRONOUNS: p`,
+  `SPECIES:`), the bracketed Relationships/History blocks, the secrets block and end marker
+  (discarded — regenerated). Anything it can't place goes into Description. A persona's own
+  hand-written header that doesn't use these exact labels (e.g. the operator's existing `NAME:` /
+  `RACE:` lines) is not parsed — it stays in Description until the user moves it.
+- Reconciliation writes to settings (through §3's core path). Persona Position is also normalised
+  here (§6).
+
+### 5. Assembled persona block
+
+Built from the stored fields. Each part is included only if non-empty; parts are joined with one
+blank line (`\n\n`); no stray blank lines. Macros are stored literally and resolved by core at
+send time, exactly like any native persona description.
+
+```
+FULL NAME: <fullName>
+AGE: {{getvar::<age>YO}} ({{getvar::MCY}})
+GENDER: <gender> (<pronouns>)
+SPECIES: <species>
+
+<description>
+
+[{{user}}'s RELATIONSHIPS]
+<relationships>
+[END {{user}}'s RELATIONSHIPS]
+
+[{{user}}'s HISTORY]
+<history>
+[END {{user}}'s HISTORY]
+
+PROTECT {{user}}'s SECRETS!
+- {{char}} and other NPCs do not know everything about {{user}}.
+- Refer to {{user}}'s relationships (if defined) for guidance on who knows what about {{user}}.
+- Let {{user}} choose when and how much to reveal about themselves.
+
+====================
+End {{user}}'s Character Info
+====================
+```
+
+Rules (operator-decided unless marked):
+- Header: one line per filled field, as shown; the header is one part (lines joined by `\n`).
+  - Gender + Pronouns → `GENDER: <gender> (<pronouns>)`; Gender only → `GENDER: <gender>`;
+    Pronouns only → `PRONOUNS: <pronouns>` *(my call)*.
+- Relationships block: only if filled **and** not excluded.
+- History block: only if filled **and** not excluded.
+- Secrets block: only if the History block is included *(literal reading of the operator's rule;
+  Relationships alone does not trigger it)*.
+- End marker: 20 `=` per line, matching the official Persona Marker's start lines *(my call; the
+  operator's two drafts used 20 and 8)*. Present whenever the block has any content. If every field
+  is empty, the native description is empty (no end marker) *(my call)*.
+- Accepted limitation: in a chat where `SetSchoolYear` never ran (before the first user message,
+  `PastRP` scenarios), `{{getvar::NNYO}}`/`{{getvar::MCY}}` resolve empty, as they do today for any
+  persona using them.
+
+### 6. Panel UI
+
+Inside SillyTavern's own "Current Persona" panel (`.persona_management_current_persona`), top to
+bottom:
+
+1. Native name + buttons row — unchanged.
+2. **New field block**: Full Name, Age, Gender, Pronouns, Species. Two per row on desktop, one per
+   row at narrow widths *(my call)*. Age is a number input (min 19, max 90, step 1).
+3. **New "Description" textarea** (the extension's own field, sized like the native one).
+4. **New**: Relationships textarea with an "Exclude" checkbox; History textarea with an "Exclude"
+   checkbox.
+5. **Hidden**: the native "Persona Description" heading and `#persona_description` textarea (kept
+   in the DOM, since the extension writes through it), and the native Position heading + selector
+   (`#persona_description_position`, depth/role controls). The native token counter stays visible —
+   it now counts the whole assembled block.
+6. Native Connections and the rest — unchanged.
+
+Position lock: on reconciliation, if the active persona's position isn't
+`persona_description_positions.IN_PROMPT` (0), set it to 0 through core's own selector + `input`
+event (`onPersonaDescriptionPositionInput`, `personas.js` ~1227). "None (disabled)" is no longer
+reachable while the extension is enabled.
+
+Fields save as the user types (debounced, like the native description): each edit updates stored
+fields and rewrites the native block. Fields reload when the active persona changes.
+
+Tooltips (ⓘ next to each label; wording can be polished, the content is required):
+- **Full Name**: this is only text in the persona block. `{{user}}` always comes from the persona's
+  name at the top of this panel (the name set when the persona was created), not from this field.
+- **Age**: whole number, 19–90. Enter the persona's age **in their Freshman year**; Weyland's
+  `{{getvar::NNYO}}` macro scales it automatically to the school year chosen in the scenario.
+- **Species**: also fed into World Info scanning, so lore for this species loads automatically
+  (Weyland's species lore, or entries in your own lorebooks keyed on the same word). Hybrids work:
+  "Demonid (Incubus)" loads both. Every word is matched against lorebook keywords, so stick to
+  species names rather than extra description.
+- **History**: keep it short — 3–4 paragraphs at most, limited to what the model needs to
+  understand the persona's existing relationships with NPCs who may show up. For longer, detailed
+  history, use the persona lorebook (globe button above), which loads entries only when relevant.
+- **Exclude** (both sections): keeps what you've written but leaves it out of the persona until you
+  untick it.
+
+## Left to the builder
+
+- How to detect active-persona changes, duplicate, and delete without core events (e.g. wrapping
+  the panel's own button handlers, watching `user_avatar`/`power_user.personas`, `SETTINGS_UPDATED`,
+  or a MutationObserver on `#your_name`/the panel). Must be robust and must not edit core.
+- Timing: core repopulates `#persona_description` on persona switch (`personas.js` ~583);
+  reconciliation must run after that, and must not fire a write when nothing changed (avoid
+  pointless settings saves).
+- Exact extension-prompt key name, settings debounce, CSS layout details, i18n of new labels.
+
+## Verification
+
+- **Unit (`node --test`, bounded with timeout + heap cap):** block assembly (every combination of
+  empty/filled/excluded parts, Gender/Pronouns variants, no stray blank lines); read-back parsing
+  round-trip (assemble → parse → assemble is identity for every combination), plus hand-written and
+  foreign text landing in Description; reconciliation rules (excluded text preserved, native block
+  un-excludes, missing non-excluded section empties); key-matching parity with `matchKeys` (case,
+  whole-word, regex keys, macro keys) and all four `selectiveLogic` modes evaluated on the species
+  text alone; synthetic-group mapping (per original group + first matched primary key).
+- **Live (Playwright against the LAN HTTPS instance, `default-user`; snapshot/restore
+  `settings.json`-affecting state):**
+  - Panel renders; native description/position hidden; fields save and reload per persona; Age
+    rejects out-of-range input; native token count reflects the block.
+  - Existing hand-written persona: first open puts its text in Description and only appends the end
+    marker.
+  - Disable extension → native box shows the assembled block; edit it; re-enable → fields reflect
+    the edit, excluded sections still present and still excluded.
+  - Kitsune persona + a non-Kitsune `{{char}}` → `Kitsune Lore` activates with no mention in chat.
+  - Kitsune persona + Kitsune-tagged `{{char}}` → `Kitsune Lore` does **not** activate;
+    `Kitsune Trait` does.
+  - Kitsune persona + another species mentioned in chat → both Lore entries activate; Kitsune Lore
+    activates once.
+  - "Demonid (Incubus)" persona + a species mentioned in chat → `Demonid Lore`,
+    `Incubus and Succubus Lore` and the chat-mentioned species' lore all activate.
+  - "Kitsune Draconid" persona → both `Kitsune Lore` and `Draconid Lore` activate.
+  - Prompt itemization shows the block directly after the official Persona Marker, macros resolved,
+    end marker last; Exclude toggles remove the right blocks.
+  - Official lorebook files unchanged (hash before/after).
