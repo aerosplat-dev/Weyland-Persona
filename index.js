@@ -1,0 +1,133 @@
+// Core modules are imported by absolute URL on purpose: core's index.html sets <base href="/">,
+// so these are the same module instances core loaded, wherever this extension is installed.
+import { extension_prompt_types } from '/script.js';
+import * as personas from '/scripts/personas.js';
+import { power_user, persona_description_positions } from '/scripts/power-user.js';
+import * as wi from '/scripts/world-info.js';
+
+import { MODULE_NAME } from './lib/format.js';
+import { createStore } from './lib/store.js';
+import { createController } from './lib/controller.js';
+import { createKeyMatcher } from './lib/keyMatch.js';
+import { exemptSpeciesEntries } from './lib/groupExemption.js';
+import { mountPanel } from './lib/ui/panel.js';
+
+const LOG_PREFIX = `[${MODULE_NAME}]`;
+const SPECIES_PROMPT_KEY = 'Weyland-Persona-species';
+
+const { eventSource, eventTypes, substituteParams, setExtensionPrompt } = SillyTavern.getContext();
+
+function logError(what, error) {
+    console.error(`${LOG_PREFIX} ${what} failed.`, error);
+}
+
+/** Writes through core's own textarea + input handler, which updates and saves the persona. */
+function dispatchInput(id, value) {
+    const element = document.getElementById(id);
+    if (!element) throw new Error(`#${id} not found`);
+    element.value = value;
+    element.dispatchEvent(new Event('input', { bubbles: true }));
+}
+
+function setSpeciesScanText(text) {
+    setExtensionPrompt(SPECIES_PROMPT_KEY, text, extension_prompt_types.NONE, 0, true);
+}
+
+let panel = { render() {} };
+
+const host = {
+    getActiveId: () => personas.user_avatar,
+    getPersonaNames: () => power_user.personas,
+    // Core's active value, not the shared textarea, which can be stale mid-switch.
+    getNativeText: () => power_user.persona_description ?? '',
+    writeNativeText: (text) => dispatchInput('persona_description', text),
+    isPositionDefault: () => power_user.persona_description_position === persona_description_positions.IN_PROMPT,
+    lockPosition: () => dispatchInput('persona_description_position', String(persona_description_positions.IN_PROMPT)),
+    setSpeciesScanText,
+    saveSettings: () => SillyTavern.getContext().saveSettingsDebounced(),
+    renderFields: (record) => panel.render(record),
+};
+
+const store = createStore(() => SillyTavern.getContext().extensionSettings);
+const controller = createController({ store, host });
+
+const matcher = createKeyMatcher({
+    substituteParams,
+    parseRegexFromString: wi.parseRegexFromString,
+    getCaseSensitive: () => wi.world_info_case_sensitive,
+    getMatchWholeWords: () => wi.world_info_match_whole_words,
+});
+
+/** Refreshes are held until APP_READY: core writes #your_name while settings are still loading. */
+let appReady = false;
+let refreshQueued = false;
+
+function safeRefresh() {
+    try {
+        controller.refresh();
+    } catch (error) {
+        logError('Refreshing the persona', error);
+    }
+}
+
+function queueRefresh() {
+    if (!appReady || refreshQueued) return;
+    refreshQueued = true;
+    queueMicrotask(() => {
+        refreshQueued = false;
+        safeRefresh();
+    });
+}
+
+panel = mountPanel({
+    onEdit: (patch) => {
+        try {
+            controller.edit(patch);
+        } catch (error) {
+            logError('Saving the persona fields', error);
+        }
+    },
+});
+
+// Core's setPersonaDescription() rewrites #your_name on every persona switch, right after
+// repopulating the native description, so this is the persona-change signal.
+const yourName = document.getElementById('your_name');
+if (yourName) {
+    new MutationObserver(queueRefresh).observe(yourName, { childList: true, characterData: true, subtree: true });
+} else {
+    console.warn(`${LOG_PREFIX} #your_name not found; persona switches won't reload the fields.`);
+}
+
+// Capture phase, so this runs before core's own duplicate handler on the same button.
+document.getElementById('persona_duplicate_button')?.addEventListener('click', () => {
+    try {
+        controller.noteDuplicateClicked();
+    } catch (error) {
+        logError('Noting the persona duplicate', error);
+    }
+}, true);
+
+eventSource.on(eventTypes.APP_READY, () => {
+    appReady = true;
+    safeRefresh();
+});
+
+// clearChat() drops every extension prompt on a chat change; put the species scan text back.
+eventSource.on(eventTypes.CHAT_CHANGED, () => {
+    try {
+        setSpeciesScanText(controller.getActiveSpecies());
+    } catch (error) {
+        logError('Restoring the species scan text', error);
+    }
+});
+
+// Runs exactly once per payload: the entries are fresh per-scan copies, and a second pass
+// would stack another synthetic-group suffix onto the same entries.
+eventSource.on(eventTypes.WORLDINFO_ENTRIES_LOADED, ({ globalLore, characterLore, chatLore, personaLore }) => {
+    try {
+        const lists = [globalLore, characterLore, chatLore, personaLore].filter(Array.isArray);
+        exemptSpeciesEntries(lists, controller.getActiveSpecies(), matcher, substituteParams);
+    } catch (error) {
+        logError('Exempting species lore from inclusion groups', error);
+    }
+});

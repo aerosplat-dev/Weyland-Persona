@@ -1,0 +1,47 @@
+# Weyland-Persona
+
+Structured personas for Weyland Tavern, and World Info that knows the persona's species.
+
+Open **Persona Management**. The **Current Persona** panel now has fields instead of one free-text
+box: **Full Name**, **Age**, **Gender**, **Pronouns**, **Species**, **Description**, and
+**Relationships** and **History**, each with an **Exclude** checkbox. Hover the ⓘ icons for
+guidance. The native Persona Description box and the Position selector are hidden; the token
+counter stays and counts the whole assembled persona.
+
+## How it works
+
+**One assembled block in the native description.** The fields are combined into one persona block
+in a fixed format (header lines, Description, the bracketed Relationships and History blocks, a
+secrets reminder when History is included, and an end marker), and that block is written into
+SillyTavern's own persona description through the native textarea. Everything that reads the
+native description (prompt building, Weyland-LTM, WeyPhone, Backup/Restore, the Persona Marker QR)
+sees the full block, and with the extension disabled the block simply shows in the native box.
+Age is stored as `{{getvar::NNYO}}`, so it scales with the scenario's school year; only whole
+numbers from 19 to 90 are accepted. The persona's Position is locked to the default slot.
+
+**Native text wins.** When a persona becomes active (and on startup), its native description is
+compared with what its stored fields would produce. If they differ, for example after editing the
+native box with the extension disabled or restoring a backup, the native text is read back into
+the fields. Hand-written text the extension can't place lands in Description, so an existing
+persona keeps its text and only gains the end marker. Excluded sections are never lost: their text
+stays stored until you untick Exclude.
+
+**Species in World Info scanning.** The Species field is added to every World Info scan as
+scan-only text (never sent to the model), so lore keyed on that species loads as if the species had
+been mentioned in chat, from the official Weyland lorebooks or your own. Hybrids such as
+"Demonid (Incubus)" match each word.
+
+**Inclusion-group exemption.** An entry that would activate on the species text alone is moved,
+for that scan only, from its inclusion group into a per-species synthetic group. The persona's own
+species lore then loads without using up its group's single slot, so another species mentioned in
+chat can still load, and two variants keyed on the same word still compete as their group intends.
+Only the per-scan entry copies are changed; lorebook files are never written.
+
+## Tests
+
+```sh
+timeout 120 node --max-old-space-size=512 --test
+```
+
+Run from this folder. The tests cover everything under `lib/`; `index.js` imports core modules by
+absolute URL and only runs inside SillyTavern.

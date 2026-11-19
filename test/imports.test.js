@@ -5,8 +5,8 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-// Later tasks extend this list (lib/ui/panel.js, lib/controller.js, ...).
-const EXPECTED_FILES = ['controller.js'];
+// Every lib module that later tasks rely on.
+const EXPECTED_FILES = ['controller.js', 'ui/copy.js', 'ui/panel.js'];
 
 function jsFiles(dir) {
     const files = [];
