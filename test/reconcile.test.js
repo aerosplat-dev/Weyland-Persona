@@ -1,0 +1,49 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { reconcile } from '../lib/reconcile.js';
+import { toRecord, assemblePersonaBlock, END_MARKER, HISTORY_OPEN } from '../lib/format.js';
+
+test('new persona with empty native stays empty', () => {
+    assert.deepEqual(reconcile(null, ''), { record: toRecord({}), nativeText: '' });
+});
+test('hand-written native moves into description and gains the end marker', () => {
+    assert.deepEqual(reconcile(null, 'Tall.'), { record: toRecord({ description: 'Tall.' }), nativeText: 'Tall.\n\n' + END_MARKER });
+});
+test('matching native returns previous untouched', () => {
+    const prev = toRecord({ fullName: 'A B', age: 21, description: 'Tall.', history: 'H', relationships: 'R' });
+    const text = assemblePersonaBlock(prev);
+    assert.deepEqual(reconcile(prev, text), { record: prev, nativeText: text });
+});
+test('matching native keeps excluded flags', () => {
+    const prev = toRecord({ description: 'D', history: 'Secret', historyExcluded: true });
+    const text = assemblePersonaBlock(prev);
+    assert.deepEqual(reconcile(prev, text).record, prev);
+});
+test('excluded history survives a native-wins reconcile', () => {
+    const prev = toRecord({ description: 'Old', history: 'Secret', historyExcluded: true });
+    const out = reconcile(prev, 'New');
+    assert.equal(out.record.history, 'Secret');
+    assert.equal(out.record.historyExcluded, true);
+    assert.equal(out.record.description, 'New');
+    assert.ok(!out.nativeText.includes(HISTORY_OPEN));
+});
+test('history block in native un-excludes the section', () => {
+    const prev = toRecord({ description: 'D', history: 'Secret', historyExcluded: true });
+    const text = assemblePersonaBlock(toRecord({ description: 'D', history: 'Y' }));
+    const out = reconcile(prev, text);
+    assert.equal(out.record.history, 'Y');
+    assert.equal(out.record.historyExcluded, false);
+});
+test('non-excluded section missing from native becomes empty', () => {
+    const prev = toRecord({ description: 'D', relationships: 'R', history: 'H' });
+    const out = reconcile(prev, 'D');
+    assert.equal(out.record.relationships, '');
+    assert.equal(out.record.history, '');
+    assert.equal(out.record.historyExcluded, false);
+});
+test('edited description in native wins', () => {
+    const prev = toRecord({ fullName: 'A B', description: 'Old' });
+    const out = reconcile(prev, assemblePersonaBlock(toRecord({ fullName: 'A B', description: 'Edited' })));
+    assert.equal(out.record.description, 'Edited');
+    assert.equal(out.record.fullName, 'A B');
+});
