@@ -1,0 +1,74 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+    assemblePersonaBlock, normalizeAge, toRecord, EMPTY_RECORD, END_MARKER, SECRETS_BLOCK,
+    RELATIONSHIPS_OPEN, HISTORY_OPEN,
+} from '../lib/format.js';
+
+const full = {
+    fullName: 'Alexander Dawson', age: 21, gender: 'Male', pronouns: 'he/him', species: 'Hellhound',
+    description: 'Tall.', relationships: 'Knows Rosa.', relationshipsExcluded: false, history: 'Grew up in Ohio.', historyExcluded: false,
+};
+
+test('full record assembles in spec order', () => {
+    assert.equal(assemblePersonaBlock(full), [
+        'FULL NAME: Alexander Dawson\nAGE: {{getvar::21YO}} ({{getvar::MCY}})\nGENDER: Male (he/him)\nSPECIES: Hellhound',
+        'Tall.',
+        "[{{user}}'s RELATIONSHIPS]\nKnows Rosa.\n[END {{user}}'s RELATIONSHIPS]",
+        "[{{user}}'s HISTORY]\nGrew up in Ohio.\n[END {{user}}'s HISTORY]",
+        SECRETS_BLOCK, END_MARKER].join('\n\n'));
+});
+test('gender without pronouns has no parentheses', () => {
+    assert.equal(assemblePersonaBlock({ gender: 'Male' }), 'GENDER: Male\n\n' + END_MARKER);
+});
+test('pronouns without gender becomes a PRONOUNS line', () => {
+    assert.equal(assemblePersonaBlock({ pronouns: 'they/them' }), 'PRONOUNS: they/them\n\n' + END_MARKER);
+});
+test('excluded history drops history and secrets', () => {
+    const out = assemblePersonaBlock({ ...full, historyExcluded: true });
+    assert.ok(!out.includes('HISTORY'));
+    assert.ok(!out.includes(SECRETS_BLOCK));
+    assert.ok(out.includes(RELATIONSHIPS_OPEN));
+});
+test('relationships alone does not add secrets', () => {
+    const out = assemblePersonaBlock({ relationships: 'x' });
+    assert.ok(!out.includes(SECRETS_BLOCK));
+    assert.ok(!out.includes(HISTORY_OPEN));
+});
+test('excluded relationships drops only that block', () => {
+    const out = assemblePersonaBlock({ ...full, relationshipsExcluded: true });
+    assert.ok(!out.includes(RELATIONSHIPS_OPEN));
+    assert.ok(out.includes(HISTORY_OPEN));
+    assert.ok(out.includes(SECRETS_BLOCK));
+});
+test('description only gets just the end marker', () => {
+    assert.equal(assemblePersonaBlock({ description: 'Tall.' }), 'Tall.\n\n' + END_MARKER);
+});
+test('all-empty record assembles to empty string', () => {
+    assert.equal(assemblePersonaBlock(EMPTY_RECORD), '');
+    assert.equal(assemblePersonaBlock({}), '');
+});
+test('whitespace-only fields count as empty and values are trimmed', () => {
+    assert.equal(assemblePersonaBlock({ description: '  Tall.  ', species: '   ' }), 'Tall.\n\n' + END_MARKER);
+});
+test('toRecord merges, trims, and coerces', () => {
+    const r = toRecord({ fullName: ' A ', age: '21', historyExcluded: 1, relationshipsExcluded: undefined });
+    assert.equal(r.fullName, 'A');
+    assert.equal(r.age, null);
+    assert.equal(r.historyExcluded, true);
+    assert.equal(r.relationshipsExcluded, false);
+    assert.equal(toRecord({ age: 30 }).age, 30);
+    assert.deepEqual(toRecord(), { ...EMPTY_RECORD });
+    assert.ok(Object.isFrozen(EMPTY_RECORD));
+});
+test('normalizeAge accepts 19..90 and blank', () => {
+    assert.deepEqual(normalizeAge(''), { ok: true, value: null });
+    assert.deepEqual(normalizeAge(' 21 '), { ok: true, value: 21 });
+    assert.deepEqual(normalizeAge('19'), { ok: true, value: 19 });
+    assert.deepEqual(normalizeAge('90'), { ok: true, value: 90 });
+});
+test('normalizeAge rejects out-of-range and non-integers', () => {
+    for (const bad of ['18', '91', '21.5', 'abc', '-5', '1e1']) {
+        assert.deepEqual(normalizeAge(bad), { ok: false }, bad);
+    }
+});

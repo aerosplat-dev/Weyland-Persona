@@ -1,0 +1,9 @@
+{
+    "name": "weyland-persona",
+    "version": "1.0.0",
+    "private": true,
+    "type": "module",
+    "scripts": {
+        "test": "node --max-old-space-size=512 --test"
+    }
+}
