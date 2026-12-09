@@ -45,10 +45,10 @@ loads whenever its name (or `!name`) comes up in the last two messages, like Wey
 persona and a persona named like the current character are never subbots. Nothing is written to
 a lorebook: the entries are added in memory to each scan.
 
-Subbot entries belong to a lorebook name that has no file (`Weyland-Persona subbots`).
-Weyland-WorldInfoMonitor, unless it skips non-sticky entries, asks core for every activated entry's
-sticky state by lorebook name, and core answers a missing file with a "Valid World Info file name
-is required" warning toast.
+Subbot entries belong to a lorebook name that has no file (`Weyland-Persona subbots`). Core
+warns ("Valid World Info file name is required") when asked for timed effects by an unknown book
+name, so Weyland-WorldInfoMonitor needs f324ca6 or later, which only asks for sticky entries from
+real lorebooks.
 
 ## Tests
 

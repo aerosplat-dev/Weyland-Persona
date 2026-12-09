@@ -355,8 +355,8 @@ but starts with Use as Subbot off (a copy is usually renamed next). A stale-pane
 the store-only subbot fields. Known limits: a persona named like an official character loads next
 to that character's official subbot; with Vectors' "enabled for all" on, Vectors would also embed
 the subbot entries (off in this deployment). Weyland-WorldInfoMonitor asks core for each activated
-entry's sticky state by book name, and our book name isn't a real file: see the WIM note in the
-README.
+entry's sticky state by book name, and our book name isn't a real file: fixed in WIM f324ca6
+(only sticky entries from real lorebooks are looked up).
 
 ## Left to the builder
 
