@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { toRecord, SECRETS_BLOCK, END_MARKER } from '../lib/format.js';
+import { toRecord, assemblePersonaBlock, SECRETS_BLOCK, END_MARKER } from '../lib/format.js';
 import {
     subbotBlock, rosterLine, rosterText, selectSubbots, buildSubbotEntries,
     SUBBOT_WORLD, ROSTER_ORDER, ROSTER_OPEN, ROSTER_CLOSE,
@@ -26,7 +26,8 @@ test('subbot block names the persona, drops the secrets block and excluded secti
     assert.ok(!block.includes('PROTECT'));
     assert.ok(!/\{\{user\}\}|<user>/i.test(block));
     assert.ok(block.includes('{{getvar::21YO}}'), 'other macros stay for core to resolve');
-    assert.ok(!block.includes('Room 271') && !block.includes('fixes bikes'), 'subbot-only fields stay out');
+    assert.ok(block.includes('SPECIES: Hellhound\nDEGREE: Biology\nROOM/LOCATION: Room 271\n\n'), 'location right under degree');
+    assert.ok(!block.includes('fixes bikes'), 'the summary stays in the roster only');
 });
 test('subbot block replaces {{user}} in any case and keeps $ in names literal', () => {
     const block = subbotBlock(toRecord({ description: '{{USER}} and {{User}}' }), 'Mo$$');
@@ -156,4 +157,13 @@ test('the active persona is never a subbot: no keyed entry, no roster line, nor 
     const [roster, ...entries] = buildSubbotEntries(picked, {});
     assert.ok(!/yūto/i.test(roster.content));
     assert.ok(entries.every(e => !e.key.some(k => /yūto/i.test(k))));
+});
+test('subbot ROOM/LOCATION: under the last header line when there is no degree, absent when blank', () => {
+    assert.ok(subbotBlock(toRecord({ species: 'Fox', subbotLocation: 'Sterling Hall 4B' }), 'Kit')
+        .includes('SPECIES: Fox\nROOM/LOCATION: Sterling Hall 4B\n\n'));
+    assert.ok(!subbotBlock(toRecord({ species: 'Fox' }), 'Kit').includes('ROOM/LOCATION'));
+    assert.equal(subbotBlock(toRecord({ subbotLocation: 'Room 1' }), 'Kit'), '', 'a location alone is still an empty persona');
+});
+test('the native persona block never carries ROOM/LOCATION', () => {
+    assert.ok(!assemblePersonaBlock(toRecord({ degree: 'Biology', subbot: true, subbotLocation: 'Room 271' })).includes('ROOM/LOCATION'));
 });

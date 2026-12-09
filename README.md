@@ -41,7 +41,8 @@ Only the per-scan entry copies are changed; lorebook files are never written.
 another persona. It gets a line in an always-loaded `[MORE CHARACTERS]` roster (name, species,
 gender, age, degree, plus the subbot-only Room / Location and Summary fields), and its whole persona
 loads whenever its name (or `!name`) comes up in the last two messages, like Weyland's own subbots.
-`{{user}}` in its text becomes its own name, and the secrets reminder is left out. The active
+`{{user}}` in its text becomes its own name, Room / Location shows under Degree, and the secrets
+reminder is left out. The active
 persona and a persona named like the current character are never subbots. Nothing is written to
 a lorebook: the entries are added in memory to each scan. Summary keeps to one line of up to 100
 characters, with a live counter. Personas with Use as Subbot on show a red **S** on their avatar in

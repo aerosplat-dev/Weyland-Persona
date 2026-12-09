@@ -336,7 +336,9 @@ scan's global lore, never to a lorebook:
 - **One entry per subbot**, set up like the official subbot entries (e.g. `Weyland.json` "Ava"):
   keys `<name>`, `!<name>`, `!<lowercase name>`; case-insensitive; scan depth 2; position 1;
   order 100; depth 4; no outbound recursion (see below); sticky 0 (most official subbots). Content is the
-  persona block with a start marker mirroring the end marker, the PROTECT SECRETS block removed,
+  persona block with a start marker mirroring the end marker, a `ROOM/LOCATION: <room/location>`
+  header line right under `DEGREE:` when filled *(operator, 2026-12-09; subbot block only, never
+  the native description)*, the PROTECT SECRETS block removed,
   excluded sections left out (as in the block), and `{{user}}`/`<USER>` replaced by the persona's
   own name, since core would resolve them to the active persona.
 
