@@ -383,9 +383,13 @@ Decisions *(my calls unless noted)*:
   when it's wider.
 - Hidden on the mobile query `(max-width: 700px), (pointer: coarse)`; the window docks itself if
   the layout turns mobile. Escape does not dock, since the window is a form.
-- Known effect: core's `isPersonaPanelOpen()` checks the drawer, which closes once you click in the
-  window, so with "Show notifications on switching personas" on, switching from the window shows
-  the toast the docked panel suppresses.
+- Clicks in the window stop there (mousedown/touchstart), as in WIM's window, so core's
+  outside-click handler doesn't close open drawers on every click in it. The window opens below
+  the top bar (`--topBarBlockSize`). Drag start and re-clamping measure the layout box, not the
+  animation-scaled rect.
+- Known effect: core's `isPersonaPanelOpen()` checks the drawer, so once the persona drawer is
+  closed, switching personas from the window shows the "Show notifications on switching personas"
+  toast the docked panel suppresses.
 
 ## Left to the builder
 
