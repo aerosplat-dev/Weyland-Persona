@@ -101,6 +101,7 @@ test('degree alone is a header line of its own', () => {
 });
 test('subbot fields are coerced, the summary capped, and never assembled', () => {
     const r = toRecord({ subbot: 1, subbotLocation: '  Room 271 ', subbotSummary: 'x'.repeat(150) });
+    assert.equal(toRecord({ subbotLocation: 'y'.repeat(150) }).subbotLocation.length, 100);
     assert.equal(r.subbot, true);
     assert.equal(r.subbotLocation, 'Room 271');
     assert.equal(r.subbotSummary.length, 100);

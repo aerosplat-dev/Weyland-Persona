@@ -320,7 +320,8 @@ Tooltips (ⓘ next to each label; wording can be polished, the content is requir
 ### 7. Personas as subbots (added 2026-12-08, operator-approved in chat)
 
 Opt-in per persona: a **Use as Subbot** checkbox below History. While it's ticked, two small
-single-line fields show under it: **Room / Location** and **Summary** (at most 100 characters).
+single-line fields show under it: **Room / Location** and **Summary** (each at most 100 characters,
+since the roster line is in every prompt).
 The three are store-only (`subbot`, `subbotLocation`, `subbotSummary`): never in the persona block,
 always carried over by reconciliation (native text can't hold them).
 
@@ -339,11 +340,23 @@ scan's global lore, never to a lorebook:
   excluded sections left out (as in the block), and `{{user}}`/`<USER>` replaced by the persona's
   own name, since core would resolve them to the active persona.
 
-Who is a subbot *(my calls unless noted)*: opted-in personas, except the active one (operator),
-any persona named like the active persona or the current `{{char}}` (as the official entries skip
-their own character), blank names, personas whose block is empty, and repeats of a name already
-taken (sorted by name, first wins). A non-active persona's record is read like reconciliation
-would (native text wins) without writing anything. No subbots → no roster block.
+Who is a subbot *(my calls unless noted)*: opted-in personas, except the active one (operator);
+any persona whose name is a whole word of a reserved name (the user's `name1`, the active persona,
+`{{char}}`, every member of the current group chat: as the official entries skip their own
+character, and because those names prefix chat lines in the scan text, e.g. persona "Blake" vs
+character "Blake & Serra"); blank names; names core would read as a regex key or expand as a macro;
+personas whose block is empty; and repeats of a name already taken (sorted by name, first wins).
+A non-active persona's record is read like reconciliation would (native text wins) without
+writing anything, and only for opted-in personas. No subbots → no roster block.
+
+Details *(my calls)*: entry uids are a stable hash of the persona id (roster = 0) so tools that
+track entries across generations see the same entry. A duplicated persona keeps the subbot fields
+but starts with Use as Subbot off (a copy is usually renamed next). A stale-panel edit still applies
+the store-only subbot fields. Known limits: a persona named like an official character loads next
+to that character's official subbot; with Vectors' "enabled for all" on, Vectors would also embed
+the subbot entries (off in this deployment). Weyland-WorldInfoMonitor asks core for each activated
+entry's sticky state by book name, and our book name isn't a real file: see the WIM note in the
+README.
 
 ## Left to the builder
 

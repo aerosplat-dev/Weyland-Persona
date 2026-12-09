@@ -61,7 +61,7 @@ const records = {
     h: toRecord({ species: 'Blank', subbot: true }),
 };
 const select = (over = {}) => selectSubbots({
-    names, activeId: 'e', charName: 'rosa', getRecord: (id) => records[id] ?? null, ...over,
+    names, activeId: 'e', reservedNames: ['rosa'], getRecord: (id) => records[id] ?? null, ...over,
 }).map(s => s.name);
 
 test('only opted-in, non-active, non-{{char}}, non-empty personas are subbots, sorted, first name wins', () => {
@@ -71,12 +71,12 @@ test('a persona named like the active persona is skipped', () => {
     assert.deepEqual(select({ activeId: 'f' }), ['Bea', 'Me']);
 });
 test('missing records and a missing {{char}} are handled', () => {
-    assert.deepEqual(select({ charName: undefined, getRecord: (id) => (id === 'd' ? records.d : null) }), ['Rosa']);
+    assert.deepEqual(select({ reservedNames: undefined, getRecord: (id) => (id === 'd' ? records.d : null) }), ['Rosa']);
 });
 
 test('entries: one constant roster plus one keyed entry per subbot, like the official subbot entries', () => {
     const template = { key: [], content: '', constant: false, order: 100, position: 0, sticky: null, scanDepth: null, extra: 'kept' };
-    const subbots = [{ name: 'Alex', record: alex }, { name: 'Bea', record: records.b }];
+    const subbots = [{ id: 'a', name: 'Alex', record: alex }, { id: 'b', name: 'Bea', record: records.b }];
     const [roster, a, b, ...rest] = buildSubbotEntries(subbots, template);
     assert.equal(rest.length, 0);
     assert.equal(roster.constant, true);
@@ -108,4 +108,29 @@ test('entries: one constant roster plus one keyed entry per subbot, like the off
 });
 test('no subbots means no entries', () => {
     assert.deepEqual(buildSubbotEntries([], {}), []);
+});
+
+test('a persona whose name is a whole word of a reserved name is skipped; partial words are not', () => {
+    const pick = (reservedNames, name = 'Blake') => selectSubbots({
+        names: { x: name, me: 'Me' }, activeId: 'me', reservedNames, getRecord: () => toRecord({ species: 'Wolf', subbot: true }),
+    }).map(s => s.name);
+    assert.deepEqual(pick(['Blake & Serra']), []);
+    assert.deepEqual(pick(['BLAKE']), []);
+    assert.deepEqual(pick(['Blakely']), ['Blake']);
+    assert.deepEqual(pick(['Ava', 'Blake']), []);
+    assert.deepEqual(pick(['Mary Ann'], 'Mary Ann'), []);
+    assert.deepEqual(pick([], 'Me'), [], 'the active persona name is reserved');
+});
+test('names core would read as a regex or macro are skipped', () => {
+    for (const name of ['/Ava/i', '/x/', '{{char}}', 'Me<USER>']) {
+        const got = selectSubbots({ names: { x: name }, activeId: 'none', getRecord: () => toRecord({ species: 'Elf', subbot: true }) });
+        assert.deepEqual(got, [], name);
+    }
+});
+test('uids are stable per persona id and unique', () => {
+    const one = buildSubbotEntries([{ id: 'p1.png', name: 'A', record: records.b }], {});
+    const two = buildSubbotEntries([{ id: 'p0.png', name: '0', record: records.b }, { id: 'p1.png', name: 'A', record: records.b }], {});
+    assert.equal(one[1].uid, two[2].uid);
+    assert.equal(new Set(two.map(e => e.uid)).size, 3);
+    assert.ok(two.slice(1).every(e => Number.isInteger(e.uid) && e.uid > 0));
 });

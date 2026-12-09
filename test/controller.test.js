@@ -351,13 +351,13 @@ test('subbots: opted-in personas other than the active one, native text winning,
         c: toRecord({ description: 'Never written.', subbot: true }),
     } };
     const before = JSON.stringify(t.settings);
-    const subbots = t.controller.getSubbots('Rosa');
+    const subbots = t.controller.getSubbots(['Rosa']);
     assert.deepEqual(subbots.map(s => s.name), ['Bea']);
     assert.equal(subbots[0].record.description, 'Edited outside.');
     assert.equal(subbots[0].record.subbotSummary, 'Moth girl');
     assert.equal(JSON.stringify(t.settings), before);
     assert.equal(t.calls.length, 0);
-    assert.deepEqual(t.controller.getSubbots('bea').map(s => s.name), []);
+    assert.deepEqual(t.controller.getSubbots(['bea']).map(s => s.name), []);
 });
 test('subbot fields edit without touching the native text', () => {
     const t = setup({ native: { a: 'Tall.' } });
@@ -368,4 +368,27 @@ test('subbot fields edit without touching the native text', () => {
     assert.equal(t.state.native.a, native);
     assert.equal(t.store.get('a').subbot, true);
     assert.equal(t.store.get('a').subbotLocation, 'Room 271');
+});
+
+test('a duplicate of a subbot persona is not a subbot, but keeps the subbot fields', () => {
+    const t = setup({ names: { a: 'Alice' }, native: { a: 'Tall.' } });
+    t.controller.refresh();
+    t.controller.edit({ subbot: true, subbotLocation: 'Room 271' });
+    t.controller.noteDuplicateClicked();
+    t.state.names.b = 'Alice';
+    t.state.native.b = t.state.native.a;
+    t.state.activeId = 'b';
+    t.controller.refresh();
+    assert.equal(t.store.get('b').subbot, false);
+    assert.equal(t.store.get('b').subbotLocation, 'Room 271');
+    assert.equal(t.store.get('a').subbot, true);
+});
+test('a stale panel still applies a subbot toggle, while dropping block-field edits', () => {
+    const t = setup({ native: { a: 'Tall.' } });
+    t.controller.refresh();
+    t.state.native.a = 'Changed elsewhere.';
+    t.controller.edit({ subbot: true, description: 'stale edit' });
+    assert.equal(t.store.get('a').subbot, true);
+    assert.equal(t.store.get('a').description, 'Changed elsewhere.');
+    assert.equal(t.state.rendered.subbot, true);
 });

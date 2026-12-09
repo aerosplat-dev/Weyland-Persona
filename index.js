@@ -151,6 +151,14 @@ function reapplySpeciesScanText() {
 eventSource.on(eventTypes.CHAT_CHANGED, reapplySpeciesScanText);
 eventSource.on(eventTypes.GENERATION_AFTER_COMMANDS, reapplySpeciesScanText);
 
+/** Names that must never be subbots: the user, {{char}}, and every member of the current group chat. */
+function reservedNames() {
+    const { name1, name2, groupId, groups, characters } = SillyTavern.getContext();
+    const members = groupId ? groups?.find(g => String(g.id) === String(groupId))?.members ?? [] : [];
+    const memberNames = members.map(avatar => characters?.find(c => c.avatar === avatar)?.name);
+    return [name1, name2, ...memberNames].filter(Boolean);
+}
+
 // Runs exactly once per payload: the entries are fresh per-scan copies, and a second pass
 // would stack another synthetic-group suffix onto the same entries.
 eventSource.on(eventTypes.WORLDINFO_ENTRIES_LOADED, ({ globalLore, characterLore, chatLore, personaLore }) => {
@@ -163,7 +171,7 @@ eventSource.on(eventTypes.WORLDINFO_ENTRIES_LOADED, ({ globalLore, characterLore
     // Opted-in non-active personas as subbots: added in memory to this scan only, never to a lorebook.
     try {
         if (!Array.isArray(globalLore)) return;
-        const subbots = controller.getSubbots(SillyTavern.getContext().name2);
+        const subbots = controller.getSubbots(reservedNames());
         globalLore.push(...buildSubbotEntries(subbots, wi.newWorldInfoEntryTemplate));
     } catch (error) {
         logError('Adding persona subbots', error);
