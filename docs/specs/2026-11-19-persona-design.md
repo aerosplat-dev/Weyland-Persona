@@ -328,24 +328,25 @@ always carried over by reconciliation (native text can't hold them).
 At every World Info scan (`WORLDINFO_ENTRIES_LOADED`), entries are added **in memory** to that
 scan's global lore, never to a lorebook:
 
-- **Roster** (constant, position 1, order 150 like the official Character Roster; no recursion,
-  see below): `[MORE CHARACTERS]`, one intro line, then one line per subbot:
+- **Roster** (constant, position 1, order 150 like the official Character Roster; no outbound
+  recursion, see below): `[MORE CHARACTERS]`, one intro line, then one line per subbot:
   `<name>: (<species>, <gender>, {{getvar::<age>YO}}, <degree>, <room/location>, <summary>)`,
   empty parts skipped *(order after degree and the bare degree are my calls; the parts are the
   operator's)*.
 - **One entry per subbot**, set up like the official subbot entries (e.g. `Weyland.json` "Ava"):
   keys `<name>`, `!<name>`, `!<lowercase name>`; case-insensitive; scan depth 2; position 1;
-  order 100; depth 4; no recursion (see below); sticky 0 (most official subbots). Content is the
+  order 100; depth 4; no outbound recursion (see below); sticky 0 (most official subbots). Content is the
   persona block with a start marker mirroring the end marker, the PROTECT SECRETS block removed,
   excluded sections left out (as in the block), and `{{user}}`/`<USER>` replaced by the persona's
   own name, since core would resolve them to the active persona.
 
-No recursion, in either direction, on the roster and every subbot entry *(operator, 2026-12-09)*:
-`excludeRecursion` (another entry's text can't activate a persona: names are user-chosen and other
-lore mentions people), `preventRecursion` (a persona's Relationships text can't pull in the people
-it names), `delayUntilRecursion` off. Recursive matching here overloads the context. The roster's
-order moved from 5001 to the official roster's 150 at the same time *(operator: match the regular
-subbots' priority; the keyed entries were already at the official 100)*.
+No outbound recursion on the roster and every subbot entry *(operator, 2026-12-09)*: a persona's
+own text (e.g. the people its Relationships name) never activates another entry, so mentioning one
+persona pulls in only that persona (`preventRecursion`; `delayUntilRecursion` off). Inbound stays on
+(`excludeRecursion` false): other lore that recurses and names a persona may still pull it in.
+Keys are the name exactly as stored, accents included ("Yūto" matches "Yūto", not "Yuto"). The
+roster's order moved from 5001 to the official roster's 150 at the same time *(operator: match the
+regular subbots' priority; the keyed entries were already at the official 100)*.
 
 Who is a subbot *(my calls unless noted)*: opted-in personas, except the active one (operator);
 any persona whose name is a whole word of a reserved name (the user's `name1`, the active persona,

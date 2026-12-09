@@ -77,7 +77,7 @@ test('missing records and a missing {{char}} are handled', () => {
 test('entries: one constant roster plus one keyed entry per subbot, like the official subbot entries', () => {
     const template = {
         key: [], content: '', constant: false, order: 100, position: 0, sticky: null, scanDepth: null, extra: 'kept',
-        excludeRecursion: false, preventRecursion: false, delayUntilRecursion: 2,
+        excludeRecursion: true, preventRecursion: false, delayUntilRecursion: 2,
     };
     const subbots = [{ id: 'a', name: 'Alex', record: alex }, { id: 'b', name: 'Bea', record: records.b }];
     const [roster, a, b, ...rest] = buildSubbotEntries(subbots, template);
@@ -105,7 +105,7 @@ test('entries: one constant roster plus one keyed entry per subbot, like the off
         assert.deepEqual(e.characterFilter, { isExclude: false, names: [], tags: [] });
     }
     for (const e of [roster, a, b]) {
-        assert.equal(e.excludeRecursion, true, 'never activated by another entry\'s text');
+        assert.equal(e.excludeRecursion, false, 'other lore that recurses may still pull a persona in');
         assert.equal(e.preventRecursion, true, 'never activates another entry');
         assert.equal(e.delayUntilRecursion, false);
     }
@@ -140,4 +140,11 @@ test('uids are stable per persona id and unique', () => {
     assert.equal(one[1].uid, two[2].uid);
     assert.equal(new Set(two.map(e => e.uid)).size, 3);
     assert.ok(two.slice(1).every(e => Number.isInteger(e.uid) && e.uid > 0));
+});
+test('accented names keep their accents in the keys', () => {
+    const record = toRecord({ species: 'Fox', subbot: true });
+    const [picked] = selectSubbots({ names: { y: 'Yūto' }, activeId: 'me', getRecord: () => record });
+    assert.equal(picked?.name, 'Yūto');
+    const [, entry] = buildSubbotEntries([picked], {});
+    assert.deepEqual(entry.key, ['Yūto', '!Yūto', '!yūto']);
 });
