@@ -344,7 +344,8 @@ No outbound recursion on the roster and every subbot entry *(operator, 2026-12-0
 own text (e.g. the people its Relationships name) never activates another entry, so mentioning one
 persona pulls in only that persona (`preventRecursion`; `delayUntilRecursion` off). Inbound stays on
 (`excludeRecursion` false): other lore that recurses and names a persona may still pull it in.
-Keys are the name exactly as stored, accents included ("Yūto" matches "Yūto", not "Yuto"). The
+The active persona is never matched (operator: it's already in the context): no keyed entry, no
+roster line, also for any persona sharing its name. Keys are the name exactly as stored, accents included ("Yūto" matches "Yūto", not "Yuto"). The
 roster's order moved from 5001 to the official roster's 150 at the same time *(operator: match the
 regular subbots' priority; the keyed entries were already at the official 100)*.
 

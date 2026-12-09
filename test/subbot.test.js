@@ -148,3 +148,12 @@ test('accented names keep their accents in the keys', () => {
     const [, entry] = buildSubbotEntries([picked], {});
     assert.deepEqual(entry.key, ['Yūto', '!Yūto', '!yūto']);
 });
+test('the active persona is never a subbot: no keyed entry, no roster line, nor for a same-named persona', () => {
+    const record = toRecord({ species: 'Fox', subbot: true });
+    const names = { y: 'Yūto', dup: 'YŪTO', b: 'Bea' };
+    const picked = selectSubbots({ names, activeId: 'y', reservedNames: ['Yūto'], getRecord: () => record });
+    assert.deepEqual(picked.map(s => s.name), ['Bea']);
+    const [roster, ...entries] = buildSubbotEntries(picked, {});
+    assert.ok(!/yūto/i.test(roster.content));
+    assert.ok(entries.every(e => !e.key.some(k => /yūto/i.test(k))));
+});
