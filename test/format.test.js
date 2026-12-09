@@ -108,3 +108,8 @@ test('subbot fields are coerced, the summary capped, and never assembled', () =>
     assert.equal(assemblePersonaBlock({ description: 'Tall.', subbot: true, subbotLocation: 'Room 271', subbotSummary: 'Quiet.' }),
         'Tall.\n\n' + END_MARKER);
 });
+test('subbot roster fields are single-line: line breaks become spaces', () => {
+    const r = toRecord({ subbotSummary: 'Sleepy\ntanuki\r\n\nthrift swap', subbotLocation: 'Room\n214' });
+    assert.equal(r.subbotSummary, 'Sleepy tanuki thrift swap');
+    assert.equal(r.subbotLocation, 'Room 214');
+});

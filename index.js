@@ -13,6 +13,7 @@ import { exemptSpeciesEntries } from './lib/groupExemption.js';
 import { buildSubbotEntries } from './lib/subbot.js';
 import { mountPanel } from './lib/ui/panel.js';
 import { mountPopout } from './lib/ui/popout.js';
+import { mountSubbotBadges } from './lib/ui/subbotBadges.js';
 
 const LOG_PREFIX = `[${MODULE_NAME}]`;
 const SPECIES_PROMPT_KEY = 'Weyland-Persona-species';
@@ -45,6 +46,7 @@ function setSpeciesScanText(text) {
 }
 
 let panel = { render() {} };
+let badges = { refresh() {} };
 
 const host = {
     getActiveId: () => personas.user_avatar,
@@ -74,12 +76,21 @@ const matcher = createKeyMatcher({
 let appReady = false;
 let refreshQueued = false;
 
+function refreshBadges() {
+    try {
+        badges.refresh();
+    } catch (error) {
+        logError('Updating the subbot badges', error);
+    }
+}
+
 function safeRefresh() {
     try {
         controller.refresh();
     } catch (error) {
         logError('Refreshing the persona', error);
     }
+    refreshBadges();
 }
 
 function queueRefresh() {
@@ -98,8 +109,15 @@ panel = mountPanel({
         } catch (error) {
             logError('Saving the persona fields', error);
         }
+        if ('subbot' in patch) refreshBadges();
     },
 });
+
+try {
+    badges = mountSubbotBadges({ isSubbot: (id) => store.get(id)?.subbot === true });
+} catch (error) {
+    logError('Adding the subbot badges', error);
+}
 
 // Desktop pop-out: moves core's Persona Management block (with the fields above) into a floating window.
 try {

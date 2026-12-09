@@ -43,12 +43,16 @@ gender, age, degree, plus the subbot-only Room / Location and Summary fields), a
 loads whenever its name (or `!name`) comes up in the last two messages, like Weyland's own subbots.
 `{{user}}` in its text becomes its own name, and the secrets reminder is left out. The active
 persona and a persona named like the current character are never subbots. Nothing is written to
-a lorebook: the entries are added in memory to each scan.
+a lorebook: the entries are added in memory to each scan. Summary keeps to one line of up to 100
+characters, with a live counter. Personas with Use as Subbot on show a red **S** on their avatar in
+the persona list.
 
 **Pop Out (desktop).** The **Pop Out** button in the Persona Management header moves the whole
 panel (persona list, Current Persona fields and Global Settings) into a floating Weyland window you
-can drag by its title bar and resize from the corner. Close the window, or press **Dock** in the
-drawer, to put the panel back. The window remembers its size and position on this device. It isn't
+can drag by its title bar and resize from the corner. Drag the line between the persona list and
+the persona details (or focus it and use the arrow keys) to change how the width is shared. Close
+the window, or press **Dock** in the drawer, to put the panel back. The window remembers its size,
+position and split on this device. It isn't
 offered on phones or touch screens.
 
 ## Tests

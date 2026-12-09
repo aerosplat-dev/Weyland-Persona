@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { MOBILE_MEDIA_QUERY, clampPosition, fitGeometry, isMobileLayout, parseGeometry } from '../lib/ui/dragResize.js';
+import { MOBILE_MEDIA_QUERY, SPLIT_MAX, SPLIT_MIN, clampPosition, fitGeometry, isMobileLayout, parseGeometry, parseSplit, splitFromPointer } from '../lib/ui/dragResize.js';
 
 test('clampPosition leaves a recoverable desktop position unchanged', () => {
     assert.deepEqual(
@@ -66,4 +66,18 @@ test('fitGeometry shrinks and re-clamps a geometry saved on a larger screen', ()
         fitGeometry({ left: 1500, top: 900, width: 1400, height: 1000 }, 1280, 800),
         { left: 1160, top: 720, width: 1256, height: 776 },
     );
+});
+
+test('parseSplit reads a saved split and rejects anything else', () => {
+    assert.equal(parseSplit('45.5'), 45.5);
+    for (const raw of [null, undefined, '', 'abc', 'NaN', 'Infinity']) assert.equal(parseSplit(raw), null, String(raw));
+    assert.equal(parseSplit('5'), SPLIT_MIN);
+    assert.equal(parseSplit('95'), SPLIT_MAX);
+});
+
+test('splitFromPointer turns a pointer x into a clamped percentage of the block', () => {
+    assert.equal(splitFromPointer(600, 100, 1000), 50);
+    assert.equal(splitFromPointer(100, 100, 1000), SPLIT_MIN);
+    assert.equal(splitFromPointer(5000, 100, 1000), SPLIT_MAX);
+    assert.equal(splitFromPointer(600, 100, 0), null);
 });

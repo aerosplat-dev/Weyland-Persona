@@ -387,6 +387,15 @@ Decisions *(my calls unless noted)*:
   outside-click handler doesn't close open drawers on every click in it. The window opens below
   the top bar (`--topBarBlockSize`). Drag start and re-clamping measure the layout box, not the
   animation-scaled rect.
+- Fine-tuning (operator request, same day): the list toolbar is laid out in the window as two
+  rows by CSS grid only (search, sort, grid toggle; then Create and the pager), core's DOM order
+  untouched. A splitter element is inserted between the two columns while popped out (removed on
+  dock) and sets `--wtp-split` (20–80%, arrow keys ±2, saved per device); hidden when the columns
+  stack. Subbot Summary sits under Room / Location as a textarea that grows taller (width pinned),
+  keeps one line (Enter ignored, line breaks become spaces in the box and in `toRecord` for both
+  roster fields) and shows a live `n / 100` counter. An "S" badge marks every persona whose stored
+  record has Use as Subbot on (the toggle, not the scan-time eligibility), in list and grid view,
+  re-applied after each core list render via a MutationObserver on `#user_avatar_block`'s children.
 - Known effect: core's `isPersonaPanelOpen()` checks the drawer, so once the persona drawer is
   closed, switching personas from the window shows the "Show notifications on switching personas"
   toast the docked panel suppresses.

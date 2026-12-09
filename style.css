@@ -48,6 +48,52 @@
     margin-top: 5px;
 }
 
+#wtp-subbot-fields {
+    margin: 0;
+}
+
+/* Grows taller with its text (never wider: the width is pinned); can also be dragged taller. */
+#wtp-subbot-summary {
+    field-sizing: content;
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 100%;
+    min-height: 3.2em;
+    resize: vertical;
+    overflow-wrap: anywhere;
+}
+
+.wtp-counter {
+    font-size: 0.85em;
+    opacity: 0.7;
+    font-variant-numeric: tabular-nums;
+}
+
+/* "S" badge on subbot-enabled personas in the persona list (docked and popped out). */
+#user_avatar_block .avatar:has(> .wtp-subbot-badge) {
+    position: relative;
+}
+
+.wtp-subbot-badge {
+    position: absolute;
+    right: -3px;
+    bottom: -3px;
+    z-index: 1;
+    width: 17px;
+    height: 17px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #fff;
+    font: 900 10px/1 'JetBrains Mono', monospace;
+    background: #b4263a;
+    border: 1px solid #1a0d12;
+    border-radius: 50%;
+    box-shadow: 0 0 0 1px rgba(255, 107, 128, 0.45), 0 1px 3px rgba(0, 0, 0, 0.6);
+    pointer-events: auto;
+    cursor: help;
+}
+
 .wtp-info {
     cursor: help;
     opacity: 0.7;
@@ -159,6 +205,22 @@
 .wtp-titlebar-button:active { transform: scale(.96); }
 .wtp-titlebar-button:focus-visible { outline: 2px solid var(--wtp-bright); outline-offset: 2px; }
 
+/* Pop-out toolbar: search, sort and the grid toggle on one row; Create and the pager below. */
+.wtp-window-body .flex-container:has(> #persona_search_bar) {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    grid-template-areas:
+        "search search sort grid"
+        "create pager pager pager";
+    align-items: center;
+    gap: 5px;
+}
+.wtp-window-body #persona_search_bar { grid-area: search; width: 100%; }
+.wtp-window-body #persona_sort_order { grid-area: sort; }
+.wtp-window-body #persona_grid_toggle { grid-area: grid; }
+.wtp-window-body #create_dummy_persona { grid-area: create; margin: 0; }
+.wtp-window-body #persona_pagination_container { grid-area: pager; min-width: 0; }
+
 /* Wide window: list and current persona side by side, each scrolling on its own. */
 .wtp-window-body {
     min-height: 0;
@@ -172,7 +234,42 @@
     height: 100%;
     flex-direction: row;
     flex-wrap: nowrap;
+    gap: 0;
 }
+/* --wtp-split is the list's share of the width, set by the splitter. */
+.wtp-window-body > #persona-management-block > .persona_management_left_column {
+    flex: 0 0 calc(var(--wtp-split, 50%) - 6px);
+    min-width: 0;
+}
+.wtp-window-body > #persona-management-block > .persona_management_right_column {
+    flex: 1 1 0;
+    min-width: 0;
+}
+
+#wtp-popout-splitter {
+    position: relative;
+    flex: 0 0 12px;
+    align-self: stretch;
+    cursor: col-resize;
+    touch-action: none;
+}
+#wtp-popout-splitter::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 5px;
+    width: 2px;
+    border-radius: 1px;
+    background: rgba(180, 38, 58, 0.28);
+    transition: background 120ms;
+}
+#wtp-popout-splitter:hover::before,
+#wtp-popout-splitter.wtp-is-dragging::before,
+#wtp-popout-splitter:focus-visible::before {
+    background: var(--wtp-bright);
+}
+#wtp-popout-splitter:focus-visible { outline: none; }
 .wtp-window-body > #persona-management-block > .persona_management_left_column,
 .wtp-window-body > #persona-management-block > .persona_management_right_column {
     min-height: 0;
@@ -186,7 +283,13 @@
     .wtp-window-body > #persona-management-block {
         height: auto;
         flex-direction: column;
+        gap: 10px;
     }
+    .wtp-window-body > #persona-management-block > .persona_management_left_column,
+    .wtp-window-body > #persona-management-block > .persona_management_right_column {
+        flex: 0 0 auto;
+    }
+    #wtp-popout-splitter { display: none; }
     .wtp-window-body > #persona-management-block > .persona_management_left_column,
     .wtp-window-body > #persona-management-block > .persona_management_right_column {
         height: auto;
