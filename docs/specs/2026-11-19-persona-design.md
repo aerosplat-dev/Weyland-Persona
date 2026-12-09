@@ -358,6 +358,35 @@ the subbot entries (off in this deployment). Weyland-WorldInfoMonitor asks core 
 entry's sticky state by book name, and our book name isn't a real file: fixed in WIM f324ca6
 (only sticky entries from real lorebooks are looked up).
 
+### 8. Pop-out window (added 2026-12-08, operator request)
+
+Desktop users found the drawer cramped once the new fields landed. The operator asked for a
+Pop Out button that turns the panel into a floating window in the same design language as
+Weyland-Router, Weyland-Registrar and Weyland-WorldInfoMonitor (resizable, movable), without
+changing the existing panel.
+
+Decisions *(my calls unless noted)*:
+- The window holds core's own `#persona-management-block` (list, Current Persona with our fields,
+  Global Settings), moved there and back rather than copied. Core binds those controls by id or
+  delegates from `document`, so they keep working. The drawer header (title, Usage Stats,
+  Backup, Restore) stays put and gains the Pop Out button; while popped out, a note with a Dock
+  button sits where the block was and marks where it goes back.
+- The portal mounts inside `<body>`, not beside it as in WIM: core's theme toggles are
+  body-class scoped (`body.big-avatars #user_avatar_block …`) and core's font and color come from
+  `body`, so the moved panel would otherwise look different. It is desktop-only, so the iOS
+  `body{position:fixed}` reason for the sibling mount doesn't apply.
+- WIM's `dragResize.js` is copied (separate repos), plus `parseGeometry`/`fitGeometry` so the
+  window's last size and position (localStorage, per device) come back fitted to the viewport.
+  Every session starts docked.
+- Frame and titlebar copy WIM's look; the content keeps core's theme. A container query stacks
+  the two columns when the window is narrower than 760px, and the two columns scroll separately
+  when it's wider.
+- Hidden on the mobile query `(max-width: 700px), (pointer: coarse)`; the window docks itself if
+  the layout turns mobile. Escape does not dock, since the window is a form.
+- Known effect: core's `isPersonaPanelOpen()` checks the drawer, which closes once you click in the
+  window, so with "Show notifications on switching personas" on, switching from the window shows
+  the toast the docked panel suppresses.
+
 ## Left to the builder
 
 - How to detect active-persona changes, duplicate, and delete without core events (e.g. wrapping

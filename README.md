@@ -45,6 +45,12 @@ loads whenever its name (or `!name`) comes up in the last two messages, like Wey
 persona and a persona named like the current character are never subbots. Nothing is written to
 a lorebook: the entries are added in memory to each scan.
 
+**Pop Out (desktop).** The **Pop Out** button in the Persona Management header moves the whole
+panel (persona list, Current Persona fields and Global Settings) into a floating Weyland window you
+can drag by its title bar and resize from the corner. Close the window, or press **Dock** in the
+drawer, to put the panel back. The window remembers its size and position on this device. It isn't
+offered on phones or touch screens.
+
 ## Tests
 
 ```sh

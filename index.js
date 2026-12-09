@@ -12,6 +12,7 @@ import { createKeyMatcher } from './lib/keyMatch.js';
 import { exemptSpeciesEntries } from './lib/groupExemption.js';
 import { buildSubbotEntries } from './lib/subbot.js';
 import { mountPanel } from './lib/ui/panel.js';
+import { mountPopout } from './lib/ui/popout.js';
 
 const LOG_PREFIX = `[${MODULE_NAME}]`;
 const SPECIES_PROMPT_KEY = 'Weyland-Persona-species';
@@ -99,6 +100,13 @@ panel = mountPanel({
         }
     },
 });
+
+// Desktop pop-out: moves core's Persona Management block (with the fields above) into a floating window.
+try {
+    mountPopout();
+} catch (error) {
+    logError('Adding the Pop Out button', error);
+}
 
 // Core's setPersonaDescription() rewrites #your_name on every persona switch, right after
 // repopulating the native description, so this is the persona-change signal.

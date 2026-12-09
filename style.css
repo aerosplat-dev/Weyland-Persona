@@ -64,3 +64,147 @@
         grid-template-columns: 1fr;
     }
 }
+
+/* Pop-out window: WIM's frame and titlebar; the content keeps core's own theme. */
+
+#wtp-popout-placeholder {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 10px;
+    opacity: 0.85;
+}
+
+#wtp-popout-portal {
+    --wtp-accent: #b4263a;
+    --wtp-border: rgba(180, 38, 58, 0.48);
+    --wtp-text: #e8e8e8;
+    --wtp-muted: #999198;
+    --wtp-bright: #ff6b80;
+    --wtp-font: 'JetBrains Mono', monospace;
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100dvw;
+    height: 100dvh;
+    overflow: hidden;
+    pointer-events: none;
+    z-index: 9999;
+}
+
+.wtp-window {
+    position: absolute;
+    left: max(12px, calc((100dvw - 1100px) / 2));
+    top: max(12px, calc((100dvh - 820px) / 2));
+    width: min(1100px, calc(100dvw - 24px));
+    height: min(820px, calc(100dvh - 24px));
+    min-width: min(420px, calc(100dvw - 24px));
+    min-height: min(360px, calc(100dvh - 24px));
+    max-width: calc(100dvw - 24px);
+    max-height: calc(100dvh - 24px);
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    resize: both;
+    pointer-events: auto;
+    background: radial-gradient(ellipse 80% 55% at 50% 0%, rgba(180,38,58,.09), transparent 70%), linear-gradient(180deg, #140e12 0%, #0c080b 100%);
+    border: 1px solid var(--wtp-border);
+    border-radius: 10px;
+    box-shadow: 0 20px 60px rgba(0,0,0,.82), 0 0 1px rgba(180,38,58,.55), inset 0 1px rgba(255,255,255,.04);
+    animation: wtp-open 160ms ease-out;
+}
+
+.wtp-window:focus { outline: none; }
+
+.wtp-titlebar {
+    min-height: 44px;
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 0 12px;
+    cursor: grab;
+    user-select: none;
+    font-family: var(--wtp-font);
+    background: linear-gradient(180deg, #201018, #130b10);
+    border-bottom: 1px solid rgba(180,38,58,.28);
+}
+.wtp-titlebar.wtp-is-dragging { cursor: grabbing; }
+.wtp-title-lockup { min-width: 0; display: flex; align-items: baseline; gap: 9px; overflow: hidden; white-space: nowrap; }
+.wtp-wordmark { flex: 0 0 auto; color: #e0445c; font-size: 14px; font-weight: 900; letter-spacing: 2px; }
+.wtp-window-title { overflow: hidden; color: var(--wtp-muted); font-size: 10px; font-weight: 700; letter-spacing: 1.1px; text-overflow: ellipsis; }
+.wtp-titlebar-spacer { flex: 1 1 auto; }
+
+.wtp-titlebar-button {
+    width: 30px;
+    height: 30px;
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    color: var(--wtp-text);
+    font-size: 15px;
+    cursor: pointer;
+    background: rgba(180,38,58,.05);
+    border: 1px solid rgba(180,38,58,.22);
+    border-radius: 5px;
+    transition: color 120ms, background 120ms, border-color 120ms, transform 120ms;
+}
+.wtp-titlebar-button:hover { color: #fff; background: rgba(180,38,58,.2); border-color: rgba(180,38,58,.65); transform: scale(1.04); }
+.wtp-titlebar-button:active { transform: scale(.96); }
+.wtp-titlebar-button:focus-visible { outline: 2px solid var(--wtp-bright); outline-offset: 2px; }
+
+/* Wide window: list and current persona side by side, each scrolling on its own. */
+.wtp-window-body {
+    min-height: 0;
+    flex: 1 1 auto;
+    overflow: auto;
+    padding: 12px;
+    container: wtp-popout / inline-size;
+    scrollbar-color: rgba(180,38,58,.55) rgba(0,0,0,.2);
+}
+.wtp-window-body > #persona-management-block {
+    height: 100%;
+    flex-direction: row;
+    flex-wrap: nowrap;
+}
+.wtp-window-body > #persona-management-block > .persona_management_left_column,
+.wtp-window-body > #persona-management-block > .persona_management_right_column {
+    min-height: 0;
+    height: 100%;
+    overflow-y: auto;
+    padding-right: 4px;
+}
+
+/* Narrow window: one column, the whole body scrolls. */
+@container wtp-popout (max-width: 760px) {
+    .wtp-window-body > #persona-management-block {
+        height: auto;
+        flex-direction: column;
+    }
+    .wtp-window-body > #persona-management-block > .persona_management_left_column,
+    .wtp-window-body > #persona-management-block > .persona_management_right_column {
+        height: auto;
+        overflow-y: visible;
+    }
+}
+
+@container wtp-popout (max-width: 480px) {
+    .wtp-grid { grid-template-columns: 1fr; }
+}
+
+@keyframes wtp-open { from { opacity: 0; transform: scale(.985); } to { opacity: 1; transform: scale(1); } }
+
+/* Desktop only, matching the drag helper's mobile query. */
+@media (max-width: 700px), (pointer: coarse) {
+    #wtp-popout-button { display: none !important; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .wtp-window { animation: none; }
+    .wtp-titlebar-button { transition: none; }
+}
