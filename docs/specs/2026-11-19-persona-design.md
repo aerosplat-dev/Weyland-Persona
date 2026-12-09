@@ -328,7 +328,7 @@ always carried over by reconciliation (native text can't hold them).
 At every World Info scan (`WORLDINFO_ENTRIES_LOADED`), entries are added **in memory** to that
 scan's global lore, never to a lorebook:
 
-- **Roster** (constant, position 1, order 150 like the official Character Roster; no outbound
+- **Roster** (constant, position 1, order 151, right after the official Character Roster's 150; no outbound
   recursion, see below): `[MORE CHARACTERS]`, one intro line, then one line per subbot:
   `<name>: (<species>, <gender>, {{getvar::<age>YO}}, <degree>, <room/location>, <summary>)`,
   empty parts skipped *(order after degree and the bare degree are my calls; the parts are the
@@ -346,8 +346,8 @@ persona pulls in only that persona (`preventRecursion`; `delayUntilRecursion` of
 (`excludeRecursion` false): other lore that recurses and names a persona may still pull it in.
 The active persona is never matched (operator: it's already in the context): no keyed entry, no
 roster line, also for any persona sharing its name. Keys are the name exactly as stored, accents included ("Yūto" matches "Yūto", not "Yuto"). The
-roster's order moved from 5001 to the official roster's 150 at the same time *(operator: match the
-regular subbots' priority; the keyed entries were already at the official 100)*.
+roster's order moved from 5001 to 151, right after the official roster's 150 so canonical characters come
+first *(operator)*; the keyed entries stay at the official subbots' 100.
 
 Who is a subbot *(my calls unless noted)*: opted-in personas, except the active one (operator);
 any persona whose name is a whole word of a reserved name (the user's `name1`, the active persona,

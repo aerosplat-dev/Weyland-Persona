@@ -86,7 +86,7 @@ test('entries: one constant roster plus one keyed entry per subbot, like the off
     assert.deepEqual(roster.key, []);
     assert.equal(roster.position, 1);
     assert.equal(roster.order, ROSTER_ORDER);
-    assert.equal(ROSTER_ORDER, 150, 'the official Character Roster\'s order');
+    assert.equal(ROSTER_ORDER, 151, 'right after the official Character Roster (150)');
     assert.equal(roster.content, rosterText([rosterLine(alex, 'Alex'), rosterLine(records.b, 'Bea')]));
     assert.equal(roster.extra, 'kept');
     assert.deepEqual(a.key, ['Alex', '!Alex', '!alex']);
