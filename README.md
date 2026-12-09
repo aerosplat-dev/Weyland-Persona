@@ -37,6 +37,14 @@ species lore then loads without using up its group's single slot, so another spe
 chat can still load, and two variants keyed on the same word still compete as their group intends.
 Only the per-scan entry copies are changed; lorebook files are never written.
 
+**Personas as subbots.** Tick **Use as Subbot** on a persona to make it an NPC while you play
+another persona. It gets a line in an always-loaded `[MORE CHARACTERS]` roster (name, species,
+gender, age, degree, plus the subbot-only Room / Location and Summary fields), and its whole persona
+loads whenever its name (or `!name`) comes up in the last two messages, like Weyland's own subbots.
+`{{user}}` in its text becomes its own name, and the secrets reminder is left out. The active
+persona and a persona named like the current character are never subbots. Nothing is written to
+a lorebook: the entries are added in memory to each scan.
+
 ## Tests
 
 ```sh

@@ -1,0 +1,111 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { toRecord, SECRETS_BLOCK, END_MARKER } from '../lib/format.js';
+import {
+    subbotBlock, rosterLine, rosterText, selectSubbots, buildSubbotEntries,
+    SUBBOT_WORLD, ROSTER_ORDER, ROSTER_OPEN, ROSTER_CLOSE,
+} from '../lib/subbot.js';
+
+const alex = toRecord({
+    fullName: 'Alexander "{{user}}" Dawson', age: 21, gender: 'Male', pronouns: 'he/him', species: 'Hellhound',
+    degree: 'Biology', description: '{{user}} is tall. <USER> hates mornings.', appearance: 'Red hair.',
+    history: 'Grew up in Ohio.', relationships: 'Knows Rosa.', relationshipsExcluded: true,
+    subbot: true, subbotLocation: 'Room 271', subbotSummary: 'Quiet transfer who fixes bikes',
+});
+
+test('subbot block names the persona, drops the secrets block and excluded sections', () => {
+    const block = subbotBlock(alex, 'Alex');
+    const rule = '='.repeat(20);
+    assert.ok(block.startsWith(`${rule}\nAlex's Character Info\n${rule}\n\nFULL NAME: Alexander "Alex" Dawson\n`));
+    assert.ok(block.endsWith(END_MARKER.replace('{{user}}', 'Alex')));
+    assert.ok(block.includes('Alex is tall. Alex hates mornings.'));
+    assert.ok(block.includes("[Alex's APPEARANCE]\nRed hair.\n[END Alex's APPEARANCE]"));
+    assert.ok(block.includes("[Alex's HISTORY]"));
+    assert.ok(!block.includes('Knows Rosa.'));
+    assert.ok(!block.includes(SECRETS_BLOCK.replaceAll('{{user}}', 'Alex')));
+    assert.ok(!block.includes('PROTECT'));
+    assert.ok(!/\{\{user\}\}|<user>/i.test(block));
+    assert.ok(block.includes('{{getvar::21YO}}'), 'other macros stay for core to resolve');
+    assert.ok(!block.includes('Room 271') && !block.includes('fixes bikes'), 'subbot-only fields stay out');
+});
+test('subbot block replaces {{user}} in any case and keeps $ in names literal', () => {
+    const block = subbotBlock(toRecord({ description: '{{USER}} and {{User}}' }), 'Mo$$');
+    assert.ok(block.includes('Mo$$ and Mo$$'));
+});
+test('an empty persona has no subbot block', () => {
+    assert.equal(subbotBlock(toRecord({ subbot: true, subbotSummary: 'x' }), 'Alex'), '');
+});
+
+test('roster line lists species, gender, age macro, degree, location and summary', () => {
+    assert.equal(rosterLine(alex, 'Alex'), 'Alex: (Hellhound, Male, {{getvar::21YO}}, Biology, Room 271, Quiet transfer who fixes bikes)');
+});
+test('roster line skips empty parts and resolves {{user}} to the persona', () => {
+    assert.equal(rosterLine(toRecord({ species: 'Elf', subbotSummary: '{{user}}\'s twin' }), 'Kai'), "Kai: (Elf, Kai's twin)");
+    assert.equal(rosterLine(toRecord({}), 'Kai'), 'Kai');
+});
+test('roster text wraps the lines', () => {
+    const text = rosterText(['A: (Elf)', 'B']);
+    assert.ok(text.startsWith(ROSTER_OPEN + '\n'));
+    assert.ok(text.endsWith('\nA: (Elf)\nB\n' + ROSTER_CLOSE));
+});
+
+const names = { a: 'Alex', b: 'Bea', c: 'Cy', d: 'Rosa', e: 'Me', f: 'alex', g: 'Empty', h: '  ' };
+const records = {
+    a: alex,
+    b: toRecord({ species: 'Moth', subbot: true }),
+    c: toRecord({ species: 'Elf', subbot: false }),
+    d: toRecord({ species: 'Rose', subbot: true }),
+    e: toRecord({ species: 'Human', subbot: true }),
+    f: toRecord({ species: 'Dupe', subbot: true }),
+    g: toRecord({ subbot: true }),
+    h: toRecord({ species: 'Blank', subbot: true }),
+};
+const select = (over = {}) => selectSubbots({
+    names, activeId: 'e', charName: 'rosa', getRecord: (id) => records[id] ?? null, ...over,
+}).map(s => s.name);
+
+test('only opted-in, non-active, non-{{char}}, non-empty personas are subbots, sorted, first name wins', () => {
+    assert.deepEqual(select(), ['Alex', 'Bea']);
+});
+test('a persona named like the active persona is skipped', () => {
+    assert.deepEqual(select({ activeId: 'f' }), ['Bea', 'Me']);
+});
+test('missing records and a missing {{char}} are handled', () => {
+    assert.deepEqual(select({ charName: undefined, getRecord: (id) => (id === 'd' ? records.d : null) }), ['Rosa']);
+});
+
+test('entries: one constant roster plus one keyed entry per subbot, like the official subbot entries', () => {
+    const template = { key: [], content: '', constant: false, order: 100, position: 0, sticky: null, scanDepth: null, extra: 'kept' };
+    const subbots = [{ name: 'Alex', record: alex }, { name: 'Bea', record: records.b }];
+    const [roster, a, b, ...rest] = buildSubbotEntries(subbots, template);
+    assert.equal(rest.length, 0);
+    assert.equal(roster.constant, true);
+    assert.deepEqual(roster.key, []);
+    assert.equal(roster.position, 1);
+    assert.equal(roster.order, ROSTER_ORDER);
+    assert.equal(roster.preventRecursion, true);
+    assert.equal(roster.content, rosterText([rosterLine(alex, 'Alex'), rosterLine(records.b, 'Bea')]));
+    assert.equal(roster.extra, 'kept');
+    assert.deepEqual(a.key, ['Alex', '!Alex', '!alex']);
+    assert.equal(a.content, subbotBlock(alex, 'Alex'));
+    assert.equal(a.comment, 'Alex');
+    for (const e of [a, b]) {
+        assert.equal(e.constant, false);
+        assert.equal(e.position, 1);
+        assert.equal(e.order, 100);
+        assert.equal(e.depth, 4);
+        assert.equal(e.scanDepth, 2);
+        assert.equal(e.caseSensitive, false);
+        assert.equal(e.preventRecursion, true);
+        assert.equal(e.sticky, 0);
+        assert.equal(e.selectiveLogic, 0);
+        assert.deepEqual(e.keysecondary, []);
+        assert.deepEqual(e.characterFilter, { isExclude: false, names: [], tags: [] });
+    }
+    assert.deepEqual(new Set([roster, a, b].map(e => `${e.world}.${e.uid}`)).size, 3);
+    assert.ok([roster, a, b].every(e => e.world === SUBBOT_WORLD));
+    assert.notEqual(a.key, b.key);
+});
+test('no subbots means no entries', () => {
+    assert.deepEqual(buildSubbotEntries([], {}), []);
+});

@@ -15,6 +15,7 @@ function setup({ names = { a: 'Alice' }, activeId = 'a', native = {}, positionDe
         getActiveId: () => state.activeId,
         getPersonaNames: () => state.names,
         getNativeText: () => state.native[state.activeId] ?? '',
+        getNativeTextOf: (id) => state.native[id] ?? '',
         writeNativeText: (t) => { calls.push(['write', t]); state.native[state.activeId] = t; },
         isPositionDefault: () => state.positionDefault,
         lockPosition: () => { calls.push(['lock']); state.positionDefault = false; },
@@ -340,4 +341,31 @@ test('duplicate click on a non-persona avatar records nothing', () => {
     t.state.activeId = 'n';
     t.controller.refresh();
     assert.equal(t.store.get('n').history, '');
+});
+
+test('subbots: opted-in personas other than the active one, native text winning, nothing written', () => {
+    const t = setup({ names: { a: 'Alice', b: 'Bea', c: 'Cy' }, native: { a: 'Me.', b: 'Edited outside.', c: '' } });
+    t.settings['Weyland-Persona'] = { personas: {
+        a: toRecord({ description: 'Me.', subbot: true }),
+        b: toRecord({ description: 'Old.', subbot: true, subbotSummary: 'Moth girl' }),
+        c: toRecord({ description: 'Never written.', subbot: true }),
+    } };
+    const before = JSON.stringify(t.settings);
+    const subbots = t.controller.getSubbots('Rosa');
+    assert.deepEqual(subbots.map(s => s.name), ['Bea']);
+    assert.equal(subbots[0].record.description, 'Edited outside.');
+    assert.equal(subbots[0].record.subbotSummary, 'Moth girl');
+    assert.equal(JSON.stringify(t.settings), before);
+    assert.equal(t.calls.length, 0);
+    assert.deepEqual(t.controller.getSubbots('bea').map(s => s.name), []);
+});
+test('subbot fields edit without touching the native text', () => {
+    const t = setup({ native: { a: 'Tall.' } });
+    t.controller.refresh();
+    const native = t.state.native.a;
+    t.controller.edit({ subbot: true });
+    t.controller.edit({ subbotLocation: 'Room 271', subbotSummary: 'Quiet.' });
+    assert.equal(t.state.native.a, native);
+    assert.equal(t.store.get('a').subbot, true);
+    assert.equal(t.store.get('a').subbotLocation, 'Room 271');
 });

@@ -317,6 +317,34 @@ Tooltips (ⓘ next to each label; wording can be polished, the content is requir
 - **Exclude** (every section): keeps what you've written but leaves it out of the persona until you
   untick it.
 
+### 7. Personas as subbots (added 2026-12-08, operator-approved in chat)
+
+Opt-in per persona: a **Use as Subbot** checkbox below History. While it's ticked, two small
+single-line fields show under it: **Room / Location** and **Summary** (at most 100 characters).
+The three are store-only (`subbot`, `subbotLocation`, `subbotSummary`): never in the persona block,
+always carried over by reconciliation (native text can't hold them).
+
+At every World Info scan (`WORLDINFO_ENTRIES_LOADED`), entries are added **in memory** to that
+scan's global lore, never to a lorebook:
+
+- **Roster** (constant, position 1, order 5001: after the official roster's 150 and Registrar's
+  5000; `preventRecursion`): `[MORE CHARACTERS]`, one intro line, then one line per subbot:
+  `<name>: (<species>, <gender>, {{getvar::<age>YO}}, <degree>, <room/location>, <summary>)`,
+  empty parts skipped *(order after degree and the bare degree are my calls; the parts are the
+  operator's)*.
+- **One entry per subbot**, set up like the official subbot entries (e.g. `Weyland.json` "Ava"):
+  keys `<name>`, `!<name>`, `!<lowercase name>`; case-insensitive; scan depth 2; position 1;
+  order 100; depth 4; `preventRecursion`; sticky 0 (most official subbots). Content is the
+  persona block with a start marker mirroring the end marker, the PROTECT SECRETS block removed,
+  excluded sections left out (as in the block), and `{{user}}`/`<USER>` replaced by the persona's
+  own name, since core would resolve them to the active persona.
+
+Who is a subbot *(my calls unless noted)*: opted-in personas, except the active one (operator),
+any persona named like the active persona or the current `{{char}}` (as the official entries skip
+their own character), blank names, personas whose block is empty, and repeats of a name already
+taken (sorted by name, first wins). A non-active persona's record is read like reconciliation
+would (native text wins) without writing anything. No subbots → no roster block.
+
 ## Left to the builder
 
 - How to detect active-persona changes, duplicate, and delete without core events (e.g. wrapping

@@ -99,3 +99,11 @@ test('appearance or room alone does not add secrets', () => {
 test('degree alone is a header line of its own', () => {
     assert.equal(assemblePersonaBlock({ degree: 'Nursing' }), 'DEGREE: Nursing\n\n' + END_MARKER);
 });
+test('subbot fields are coerced, the summary capped, and never assembled', () => {
+    const r = toRecord({ subbot: 1, subbotLocation: '  Room 271 ', subbotSummary: 'x'.repeat(150) });
+    assert.equal(r.subbot, true);
+    assert.equal(r.subbotLocation, 'Room 271');
+    assert.equal(r.subbotSummary.length, 100);
+    assert.equal(assemblePersonaBlock({ description: 'Tall.', subbot: true, subbotLocation: 'Room 271', subbotSummary: 'Quiet.' }),
+        'Tall.\n\n' + END_MARKER);
+});

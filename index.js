@@ -10,6 +10,7 @@ import { createStore } from './lib/store.js';
 import { createController } from './lib/controller.js';
 import { createKeyMatcher } from './lib/keyMatch.js';
 import { exemptSpeciesEntries } from './lib/groupExemption.js';
+import { buildSubbotEntries } from './lib/subbot.js';
 import { mountPanel } from './lib/ui/panel.js';
 
 const LOG_PREFIX = `[${MODULE_NAME}]`;
@@ -49,6 +50,7 @@ const host = {
     getPersonaNames: () => power_user.personas,
     // Core's active value, not the shared textarea, which can be stale mid-switch.
     getNativeText: () => power_user.persona_description ?? '',
+    getNativeTextOf: (id) => power_user.persona_descriptions?.[id]?.description ?? '',
     writeNativeText: (text) => dispatchInput('persona_description', text),
     isPositionDefault: () => power_user.persona_description_position === persona_description_positions.IN_PROMPT,
     lockPosition: () => dispatchInput('persona_description_position', String(persona_description_positions.IN_PROMPT)),
@@ -157,5 +159,13 @@ eventSource.on(eventTypes.WORLDINFO_ENTRIES_LOADED, ({ globalLore, characterLore
         exemptSpeciesEntries(lists, controller.getActiveSpecies(), matcher, substituteParams);
     } catch (error) {
         logError('Exempting species lore from inclusion groups', error);
+    }
+    // Opted-in non-active personas as subbots: added in memory to this scan only, never to a lorebook.
+    try {
+        if (!Array.isArray(globalLore)) return;
+        const subbots = controller.getSubbots(SillyTavern.getContext().name2);
+        globalLore.push(...buildSubbotEntries(subbots, wi.newWorldInfoEntryTemplate));
+    } catch (error) {
+        logError('Adding persona subbots', error);
     }
 });

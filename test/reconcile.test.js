@@ -61,3 +61,11 @@ test('non-excluded appearance missing from native becomes empty', () => {
     assert.equal(out.record.appearance, '');
     assert.equal(out.record.room, '');
 });
+test('subbot settings survive a native-wins reconcile', () => {
+    const prev = toRecord({ description: 'Old', subbot: true, subbotLocation: 'Room 271', subbotSummary: 'Quiet.' });
+    const out = reconcile(prev, 'New');
+    assert.equal(out.record.description, 'New');
+    assert.equal(out.record.subbot, true);
+    assert.equal(out.record.subbotLocation, 'Room 271');
+    assert.equal(out.record.subbotSummary, 'Quiet.');
+});
