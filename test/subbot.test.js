@@ -167,3 +167,9 @@ test('subbot ROOM/LOCATION: under the last header line when there is no degree, 
 test('the native persona block never carries ROOM/LOCATION', () => {
     assert.ok(!assemblePersonaBlock(toRecord({ degree: 'Biology', subbot: true, subbotLocation: 'Room 271' })).includes('ROOM/LOCATION'));
 });
+test('Room / Location is used exactly as written, in the card and the roster', () => {
+    const loc = 'Sterling Hall, Room 270, sharing bathroom with 268';
+    const r = toRecord({ species: 'Fox', degree: 'Photography & Film', subbotLocation: loc });
+    assert.ok(subbotBlock(r, 'Yūto').includes(`DEGREE: Photography & Film\nROOM/LOCATION: ${loc}\n`));
+    assert.ok(rosterLine(r, 'Yūto').includes(`Photography & Film, ${loc})`));
+});
