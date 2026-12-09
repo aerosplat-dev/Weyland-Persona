@@ -75,7 +75,10 @@ test('missing records and a missing {{char}} are handled', () => {
 });
 
 test('entries: one constant roster plus one keyed entry per subbot, like the official subbot entries', () => {
-    const template = { key: [], content: '', constant: false, order: 100, position: 0, sticky: null, scanDepth: null, extra: 'kept' };
+    const template = {
+        key: [], content: '', constant: false, order: 100, position: 0, sticky: null, scanDepth: null, extra: 'kept',
+        excludeRecursion: false, preventRecursion: false, delayUntilRecursion: 2,
+    };
     const subbots = [{ id: 'a', name: 'Alex', record: alex }, { id: 'b', name: 'Bea', record: records.b }];
     const [roster, a, b, ...rest] = buildSubbotEntries(subbots, template);
     assert.equal(rest.length, 0);
@@ -83,7 +86,7 @@ test('entries: one constant roster plus one keyed entry per subbot, like the off
     assert.deepEqual(roster.key, []);
     assert.equal(roster.position, 1);
     assert.equal(roster.order, ROSTER_ORDER);
-    assert.equal(roster.preventRecursion, true);
+    assert.equal(ROSTER_ORDER, 150, 'the official Character Roster\'s order');
     assert.equal(roster.content, rosterText([rosterLine(alex, 'Alex'), rosterLine(records.b, 'Bea')]));
     assert.equal(roster.extra, 'kept');
     assert.deepEqual(a.key, ['Alex', '!Alex', '!alex']);
@@ -96,11 +99,15 @@ test('entries: one constant roster plus one keyed entry per subbot, like the off
         assert.equal(e.depth, 4);
         assert.equal(e.scanDepth, 2);
         assert.equal(e.caseSensitive, false);
-        assert.equal(e.preventRecursion, true);
         assert.equal(e.sticky, 0);
         assert.equal(e.selectiveLogic, 0);
         assert.deepEqual(e.keysecondary, []);
         assert.deepEqual(e.characterFilter, { isExclude: false, names: [], tags: [] });
+    }
+    for (const e of [roster, a, b]) {
+        assert.equal(e.excludeRecursion, true, 'never activated by another entry\'s text');
+        assert.equal(e.preventRecursion, true, 'never activates another entry');
+        assert.equal(e.delayUntilRecursion, false);
     }
     assert.deepEqual(new Set([roster, a, b].map(e => `${e.world}.${e.uid}`)).size, 3);
     assert.ok([roster, a, b].every(e => e.world === SUBBOT_WORLD));
