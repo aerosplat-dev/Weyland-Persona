@@ -25,8 +25,8 @@ character info.
   lorebook (official or user-made) activate as if the species had been mentioned in chat.
 - The persona's own species lore loads **outside** its inclusion group, so it never stops another
   species' lore (mentioned in chat) from loading, and never loads twice.
-- A structured persona editor (Full Name, Age, Gender, Pronouns, Species, Description,
-  Relationships, History) whose output is one assembled persona block in a fixed format, closed by
+- A structured persona editor (Full Name, Age, Gender, Pronouns, Species, Degree, Description,
+  Appearance, Room, Relationships, History) whose output is one assembled persona block in a fixed format, closed by
   an end marker.
 - **Backward compatible by construction:** the assembled block is stored in SillyTavern's native
   persona description. The on-disk format of personas doesn't change. With the extension disabled,
@@ -38,7 +38,7 @@ character info.
 
 - **No change to how `{{user}}` resolves.** `{{user}}` stays the persona's top-level name. Full
   Name is only text inside the persona block.
-- **No keyword/vector loading for History or Relationships.** Both are plain always-on text when
+- **No keyword/vector loading for Appearance, Room, Relationships or History.** All four are plain always-on text when
   filled in and not excluded. Deep, dynamically-loaded history belongs in SillyTavern's native
   persona-bound lorebook (globe button), which this extension leaves alone.
 - **No per-persona Position choice.** Weyland's prompt works best with the persona in its default
@@ -160,7 +160,12 @@ The extension keeps the editable fields per persona in
 | `gender` | string | |
 | `pronouns` | string | |
 | `species` | string | Feeds §1/§2. |
+| `degree` | string | *(added 2026-11-24)* Header line only; not scanned. |
 | `description` | string | The free-text description (the extension's own Description field). |
+| `appearance` | string | *(added 2026-11-24)* |
+| `appearanceExcluded` | boolean | Text is kept; block omitted from the native text. |
+| `room` | string | *(added 2026-11-24)* |
+| `roomExcluded` | boolean | Text is kept; block omitted from the native text. |
 | `relationships` | string | |
 | `relationshipsExcluded` | boolean | Text is kept; block omitted from the native text. |
 | `history` | string | |
@@ -205,7 +210,7 @@ description with what §5 would assemble from the stored fields.
   outside the extension) *(my call — native text wins)*.
 - Read-back parses the extension's own deterministic format (§5): header lines by their labels
   (`FULL NAME:`, `AGE: {{getvar::NNYO}} …`, `GENDER: g (p)` / `GENDER: g` / `PRONOUNS: p`,
-  `SPECIES:`), the bracketed Relationships/History blocks, the secrets block and end marker
+  `SPECIES:`, `DEGREE:`), the bracketed Appearance/Room/Relationships/History blocks, the secrets block and end marker
   (discarded — regenerated). Anything it can't place goes into Description. A persona's own
   hand-written header that doesn't use these exact labels (e.g. the operator's existing `NAME:` /
   `RACE:` lines) is not parsed — it stays in Description until the user moves it.
@@ -223,8 +228,17 @@ FULL NAME: <fullName>
 AGE: {{getvar::<age>YO}} ({{getvar::MCY}})
 GENDER: <gender> (<pronouns>)
 SPECIES: <species>
+DEGREE: <degree>
 
 <description>
+
+[{{user}}'s APPEARANCE]
+<appearance>
+[END {{user}}'s APPEARANCE]
+
+[{{user}}'s ROOM]
+<room>
+[END {{user}}'s ROOM]
 
 [{{user}}'s RELATIONSHIPS]
 <relationships>
@@ -248,6 +262,9 @@ Rules (operator-decided unless marked):
 - Header: one line per filled field, as shown; the header is one part (lines joined by `\n`).
   - Gender + Pronouns → `GENDER: <gender> (<pronouns>)`; Gender only → `GENDER: <gender>`;
     Pronouns only → `PRONOUNS: <pronouns>` *(my call)*.
+  - `DEGREE: <degree>` comes right after Species *(operator, 2026-11-24)*.
+- Appearance block, then Room block *(operator, 2026-11-24)*: each only if filled **and** not
+  excluded.
 - Relationships block: only if filled **and** not excluded.
 - History block: only if filled **and** not excluded.
 - Secrets block: only if the History block is included *(literal reading of the operator's rule;
@@ -265,11 +282,12 @@ Inside SillyTavern's own "Current Persona" panel (`.persona_management_current_p
 bottom:
 
 1. Native name + buttons row — unchanged.
-2. **New field block**: Full Name, Age, Gender, Pronouns, Species. Two per row on desktop, one per
+2. **New field block**: Full Name, Age, Gender, Pronouns, Species, Degree (Degree sits next to
+   Species, under Pronouns). Two per row on desktop, one per
    row at narrow widths *(my call)*. Age is a number input (min 19, max 90, step 1).
 3. **New "Description" textarea** (the extension's own field, sized like the native one).
-4. **New**: Relationships textarea with an "Exclude" checkbox; History textarea with an "Exclude"
-   checkbox.
+4. **New**: Appearance, Room, Relationships and History textareas, in that order, each with an
+   "Exclude" checkbox.
 5. **Hidden**: the native "Persona Description" heading and `#persona_description` textarea (kept
    in the DOM, since the extension writes through it), and the native Position heading + selector
    (`#persona_description_position`, depth/role controls). The native token counter stays visible —
@@ -296,7 +314,7 @@ Tooltips (ⓘ next to each label; wording can be polished, the content is requir
 - **History**: keep it short — 3–4 paragraphs at most, limited to what the model needs to
   understand the persona's existing relationships with NPCs who may show up. For longer, detailed
   history, use the persona lorebook (globe button above), which loads entries only when relevant.
-- **Exclude** (both sections): keeps what you've written but leaves it out of the persona until you
+- **Exclude** (every section): keeps what you've written but leaves it out of the persona until you
   untick it.
 
 ## Left to the builder

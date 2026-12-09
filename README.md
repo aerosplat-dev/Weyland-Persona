@@ -3,15 +3,15 @@
 Structured personas for Weyland Tavern, and World Info that knows the persona's species.
 
 Open **Persona Management**. The **Current Persona** panel now has fields instead of one free-text
-box: **Full Name**, **Age**, **Gender**, **Pronouns**, **Species**, **Description**, and
-**Relationships** and **History**, each with an **Exclude** checkbox. Hover the ⓘ icons for
+box: **Full Name**, **Age**, **Gender**, **Pronouns**, **Species**, **Degree**, **Description**, and
+**Appearance**, **Room**, **Relationships** and **History**, each with an **Exclude** checkbox. Hover the ⓘ icons for
 guidance. The native Persona Description box and the Position selector are hidden; the token
 counter stays and counts the whole assembled persona.
 
 ## How it works
 
 **One assembled block in the native description.** The fields are combined into one persona block
-in a fixed format (header lines, Description, the bracketed Relationships and History blocks, a
+in a fixed format (header lines, Description, the bracketed Appearance, Room, Relationships and History blocks, a
 secrets reminder when History is included, and an end marker), and that block is written into
 SillyTavern's own persona description through the native textarea. Everything that reads the
 native description (prompt building, Weyland-LTM, WeyPhone, Backup/Restore, the Persona Marker QR)

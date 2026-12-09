@@ -7,8 +7,9 @@ import { parsePersonaBlock } from '../lib/parse.js';
 import { reconcile } from '../lib/reconcile.js';
 
 const full = {
-    fullName: 'Alexander Dawson', age: 21, gender: 'Male', pronouns: 'he/him', species: 'Hellhound',
-    description: 'Tall.', relationships: 'Knows Rosa.', relationshipsExcluded: false, history: 'Grew up in Ohio.', historyExcluded: false,
+    fullName: 'Alexander Dawson', age: 21, gender: 'Male', pronouns: 'he/him', species: 'Hellhound', degree: 'Biology',
+    description: 'Tall.', appearance: 'Red hair.', appearanceExcluded: false, room: 'Dorm 4B.', roomExcluded: false,
+    relationships: 'Knows Rosa.', relationshipsExcluded: false, history: 'Grew up in Ohio.', historyExcluded: false,
 };
 const records = [
     full,
@@ -17,6 +18,12 @@ const records = [
     { description: 'Tall.' },
     { history: 'Grew up in Ohio.' },
     { relationships: 'Knows Rosa.' },
+    { appearance: 'Red hair.' },
+    { degree: 'Nursing' },
+    { species: 'Elf', degree: 'Pre-Med (Biology)', description: 'Tall.' },
+    { room: 'Dorm 4B.' },
+    { description: 'Tall.', appearance: 'Red hair.', history: 'Grew up in Ohio.' },
+    { room: 'Dorm 4B.', relationships: 'Knows Rosa.' },
     { fullName: 'Alexander Dawson', age: 30, gender: 'Female', species: 'Moth' },
 ];
 
@@ -70,6 +77,7 @@ test('a repeated header label leaves the paragraph in description', () => {
         'GENDER: Male\nGENDER: Female',
         'AGE: {{getvar::21YO}} ({{getvar::MCY}})\nAGE: {{getvar::30YO}} ({{getvar::MCY}})',
         'PRONOUNS: he/him\nPRONOUNS: they/them',
+        'DEGREE: Art\nDEGREE: Law',
         'GENDER: Male\nPRONOUNS: he/him',
         'PRONOUNS: he/him\nGENDER: Male',
         'GENDER: Male (he/him)\nPRONOUNS: they/them',

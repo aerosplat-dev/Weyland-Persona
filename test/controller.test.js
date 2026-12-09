@@ -2,7 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createController } from '../lib/controller.js';
 import { createStore } from '../lib/store.js';
-import { toRecord, assemblePersonaBlock, END_MARKER, HISTORY_OPEN, SECRETS_BLOCK } from '../lib/format.js';
+import {
+    toRecord, assemblePersonaBlock, END_MARKER, HISTORY_OPEN, SECRETS_BLOCK, APPEARANCE_OPEN, ROOM_OPEN,
+} from '../lib/format.js';
 
 function setup({ names = { a: 'Alice' }, activeId = 'a', native = {}, positionDefault = true } = {}) {
     const settings = {};
@@ -106,6 +108,44 @@ test('editing history adds history and secrets; excluding removes both but keeps
     assert.ok(!t.state.native.a.includes('Secret past'));
     assert.ok(!t.state.native.a.includes(SECRETS_BLOCK));
     assert.equal(t.store.get('a').history, 'Secret past');
+    assert.equal(t.store.get('a').historyExcluded, true);
+});
+
+test('appearance and room sit between description and relationships; exclude keeps the text', () => {
+    const t = setup({ native: { a: 'Tall.' } });
+    t.controller.refresh();
+    t.controller.edit({ relationships: 'Knows Rosa.' });
+    t.controller.edit({ room: 'Dorm 4B.' });
+    t.controller.edit({ appearance: 'Red hair.' });
+    const n = t.state.native.a;
+    const at = (s) => n.indexOf(s);
+    assert.ok(at('Tall.') < at(APPEARANCE_OPEN) && at(APPEARANCE_OPEN) < at(ROOM_OPEN) && at(ROOM_OPEN) < at('Knows Rosa.'));
+    assert.ok(!n.includes(SECRETS_BLOCK));
+    t.controller.edit({ appearanceExcluded: true, roomExcluded: true });
+    assert.equal(t.state.native.a, "Tall.\n\n[{{user}}'s RELATIONSHIPS]\nKnows Rosa.\n[END {{user}}'s RELATIONSHIPS]\n\n" + END_MARKER);
+    assert.equal(t.store.get('a').appearance, 'Red hair.');
+    assert.equal(t.store.get('a').room, 'Dorm 4B.');
+    t.controller.edit({ roomExcluded: false });
+    assert.ok(t.state.native.a.includes(ROOM_OPEN) && !t.state.native.a.includes(APPEARANCE_OPEN));
+});
+
+test('a v1.0 stored record without appearance/room loads as a no-op and still edits', () => {
+    const old = {
+        fullName: 'A B', age: 21, gender: '', pronouns: '', species: 'Elf', description: 'Tall.',
+        relationships: 'R', relationshipsExcluded: false, history: 'H', historyExcluded: true,
+    };
+    const native = assemblePersonaBlock(old);
+    const t = setup({ native: { a: native } });
+    t.settings['Weyland-Persona'] = { personas: { a: old } };
+    t.controller.refresh();
+    assert.equal(t.count('write'), 0);
+    assert.equal(t.count('save'), 0);
+    assert.equal(t.state.native.a, native);
+    assert.equal(t.state.rendered.appearance, '');
+    assert.equal(t.state.rendered.roomExcluded, false);
+    t.controller.edit({ appearance: 'Red hair.' });
+    assert.ok(t.state.native.a.includes(APPEARANCE_OPEN));
+    assert.equal(t.store.get('a').history, 'H');
     assert.equal(t.store.get('a').historyExcluded, true);
 });
 

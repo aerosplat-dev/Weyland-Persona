@@ -47,3 +47,17 @@ test('edited description in native wins', () => {
     assert.equal(out.record.description, 'Edited');
     assert.equal(out.record.fullName, 'A B');
 });
+test('excluded appearance and room survive a native-wins reconcile', () => {
+    const prev = toRecord({ description: 'Old', appearance: 'Red hair.', appearanceExcluded: true, room: 'Dorm.', roomExcluded: true });
+    const out = reconcile(prev, 'New');
+    assert.equal(out.record.appearance, 'Red hair.');
+    assert.equal(out.record.appearanceExcluded, true);
+    assert.equal(out.record.room, 'Dorm.');
+    assert.equal(out.record.roomExcluded, true);
+    assert.equal(out.nativeText, 'New\n\n' + END_MARKER);
+});
+test('non-excluded appearance missing from native becomes empty', () => {
+    const out = reconcile(toRecord({ description: 'D', appearance: 'A', room: 'R' }), 'D');
+    assert.equal(out.record.appearance, '');
+    assert.equal(out.record.room, '');
+});

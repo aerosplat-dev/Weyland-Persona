@@ -2,18 +2,21 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
     assemblePersonaBlock, normalizeAge, toRecord, EMPTY_RECORD, END_MARKER, SECRETS_BLOCK,
-    RELATIONSHIPS_OPEN, HISTORY_OPEN,
+    RELATIONSHIPS_OPEN, HISTORY_OPEN, APPEARANCE_OPEN, ROOM_OPEN,
 } from '../lib/format.js';
 
 const full = {
-    fullName: 'Alexander Dawson', age: 21, gender: 'Male', pronouns: 'he/him', species: 'Hellhound',
-    description: 'Tall.', relationships: 'Knows Rosa.', relationshipsExcluded: false, history: 'Grew up in Ohio.', historyExcluded: false,
+    fullName: 'Alexander Dawson', age: 21, gender: 'Male', pronouns: 'he/him', species: 'Hellhound', degree: 'Biology',
+    description: 'Tall.', appearance: 'Red hair.', appearanceExcluded: false, room: 'Dorm 4B.', roomExcluded: false,
+    relationships: 'Knows Rosa.', relationshipsExcluded: false, history: 'Grew up in Ohio.', historyExcluded: false,
 };
 
 test('full record assembles in spec order', () => {
     assert.equal(assemblePersonaBlock(full), [
-        'FULL NAME: Alexander Dawson\nAGE: {{getvar::21YO}} ({{getvar::MCY}})\nGENDER: Male (he/him)\nSPECIES: Hellhound',
+        'FULL NAME: Alexander Dawson\nAGE: {{getvar::21YO}} ({{getvar::MCY}})\nGENDER: Male (he/him)\nSPECIES: Hellhound\nDEGREE: Biology',
         'Tall.',
+        "[{{user}}'s APPEARANCE]\nRed hair.\n[END {{user}}'s APPEARANCE]",
+        "[{{user}}'s ROOM]\nDorm 4B.\n[END {{user}}'s ROOM]",
         "[{{user}}'s RELATIONSHIPS]\nKnows Rosa.\n[END {{user}}'s RELATIONSHIPS]",
         "[{{user}}'s HISTORY]\nGrew up in Ohio.\n[END {{user}}'s HISTORY]",
         SECRETS_BLOCK, END_MARKER].join('\n\n'));
@@ -79,4 +82,20 @@ test('toRecord accepts only integer ages in the macro range', () => {
     }
     assert.equal(toRecord({ age: 19 }).age, 19);
     assert.equal(toRecord({ age: 90 }).age, 90);
+});
+test('excluding appearance or room drops only that block', () => {
+    const noApp = assemblePersonaBlock({ ...full, appearanceExcluded: true });
+    assert.ok(!noApp.includes(APPEARANCE_OPEN));
+    assert.ok(noApp.includes(ROOM_OPEN) && noApp.includes(RELATIONSHIPS_OPEN) && noApp.includes(HISTORY_OPEN));
+    const noRoom = assemblePersonaBlock({ ...full, roomExcluded: true });
+    assert.ok(!noRoom.includes(ROOM_OPEN));
+    assert.ok(noRoom.includes(APPEARANCE_OPEN));
+});
+test('appearance or room alone does not add secrets', () => {
+    assert.equal(assemblePersonaBlock({ appearance: 'Tall.' }),
+        "[{{user}}'s APPEARANCE]\nTall.\n[END {{user}}'s APPEARANCE]\n\n" + END_MARKER);
+    assert.ok(!assemblePersonaBlock({ room: 'Dorm.' }).includes(SECRETS_BLOCK));
+});
+test('degree alone is a header line of its own', () => {
+    assert.equal(assemblePersonaBlock({ degree: 'Nursing' }), 'DEGREE: Nursing\n\n' + END_MARKER);
 });
