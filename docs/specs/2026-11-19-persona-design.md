@@ -319,7 +319,8 @@ Tooltips (ⓘ next to each label; wording can be polished, the content is requir
 
 ### 7. Personas as subbots (added 2026-12-08, operator-approved in chat)
 
-Opt-in per persona: a **Use as Subbot** checkbox below History. While it's ticked, two small
+Opt-in per persona: a **Use as Subbot** checkbox right above Description (moved from below History,
+operator, 2026-12-10). While it's ticked, two small
 single-line fields show under it: **Room / Location** and **Summary** (each at most 100 characters,
 since the roster line is in every prompt).
 The three are store-only (`subbot`, `subbotLocation`, `subbotSummary`): never in the persona block,
