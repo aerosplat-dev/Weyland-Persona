@@ -68,6 +68,16 @@
     font-variant-numeric: tabular-nums;
 }
 
+/* Persona portraits: crop from the top (faces) instead of the centre, and in list view sit at the top
+   of their row. Persona list only, docked and popped out; outranks core and big-avatars rules. */
+#user_avatar_block .avatar img {
+    object-position: center top;
+}
+
+#user_avatar_block:not(.gridView) .avatar-container .avatar {
+    align-self: flex-start;
+}
+
 /* "S" badge on subbot-enabled personas in the persona list (docked and popped out). */
 #user_avatar_block .avatar:has(> .wtp-subbot-badge) {
     position: relative;
