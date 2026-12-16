@@ -1,13 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { reconcile } from '../lib/reconcile.js';
-import { toRecord, assemblePersonaBlock, END_MARKER, HISTORY_OPEN } from '../lib/format.js';
+import { toRecord, assemblePersonaBlock, END_MARKER, HISTORY_OPEN, DESCRIPTION_OPEN, DESCRIPTION_CLOSE } from '../lib/format.js';
+
+const desc = (text) => `${DESCRIPTION_OPEN}\n${text}\n${DESCRIPTION_CLOSE}`;
 
 test('new persona with empty native stays empty', () => {
     assert.deepEqual(reconcile(null, ''), { record: toRecord({}), nativeText: '' });
 });
 test('hand-written native moves into description and gains the end marker', () => {
-    assert.deepEqual(reconcile(null, 'Tall.'), { record: toRecord({ description: 'Tall.' }), nativeText: 'Tall.\n\n' + END_MARKER });
+    assert.deepEqual(reconcile(null, 'Tall.'), { record: toRecord({ description: 'Tall.' }), nativeText: desc('Tall.') + '\n\n' + END_MARKER });
 });
 test('matching native returns previous untouched', () => {
     const prev = toRecord({ fullName: 'A B', age: 21, description: 'Tall.', history: 'H', relationships: 'R' });
@@ -47,18 +49,18 @@ test('edited description in native wins', () => {
     assert.equal(out.record.description, 'Edited');
     assert.equal(out.record.fullName, 'A B');
 });
-test('excluded appearance and room survive a native-wins reconcile', () => {
-    const prev = toRecord({ description: 'Old', appearance: 'Red hair.', appearanceExcluded: true, room: 'Dorm.', roomExcluded: true });
+test('excluded personality and room survive a native-wins reconcile', () => {
+    const prev = toRecord({ description: 'Old', personality: 'Red hair.', personalityExcluded: true, room: 'Dorm.', roomExcluded: true });
     const out = reconcile(prev, 'New');
-    assert.equal(out.record.appearance, 'Red hair.');
-    assert.equal(out.record.appearanceExcluded, true);
+    assert.equal(out.record.personality, 'Red hair.');
+    assert.equal(out.record.personalityExcluded, true);
     assert.equal(out.record.room, 'Dorm.');
     assert.equal(out.record.roomExcluded, true);
-    assert.equal(out.nativeText, 'New\n\n' + END_MARKER);
+    assert.equal(out.nativeText, desc('New') + '\n\n' + END_MARKER);
 });
-test('non-excluded appearance missing from native becomes empty', () => {
-    const out = reconcile(toRecord({ description: 'D', appearance: 'A', room: 'R' }), 'D');
-    assert.equal(out.record.appearance, '');
+test('non-excluded personality missing from native becomes empty', () => {
+    const out = reconcile(toRecord({ description: 'D', personality: 'A', room: 'R' }), 'D');
+    assert.equal(out.record.personality, '');
     assert.equal(out.record.room, '');
 });
 test('subbot settings survive a native-wins reconcile', () => {

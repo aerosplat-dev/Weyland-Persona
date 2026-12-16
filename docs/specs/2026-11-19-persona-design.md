@@ -26,7 +26,7 @@ character info.
 - The persona's own species lore loads **outside** its inclusion group, so it never stops another
   species' lore (mentioned in chat) from loading, and never loads twice.
 - A structured persona editor (Full Name, Age, Gender, Pronouns, Species, Degree, Description,
-  Appearance, Room, Relationships, History) whose output is one assembled persona block in a fixed format, closed by
+  Personality, Room, Relationships, History) whose output is one assembled persona block in a fixed format, closed by
   an end marker.
 - **Backward compatible by construction:** the assembled block is stored in SillyTavern's native
   persona description. The on-disk format of personas doesn't change. With the extension disabled,
@@ -38,7 +38,7 @@ character info.
 
 - **No change to how `{{user}}` resolves.** `{{user}}` stays the persona's top-level name. Full
   Name is only text inside the persona block.
-- **No keyword/vector loading for Appearance, Room, Relationships or History.** All four are plain always-on text when
+- **No keyword/vector loading for Personality, Room, Relationships or History.** All four are plain always-on text when
   filled in and not excluded. Deep, dynamically-loaded history belongs in SillyTavern's native
   persona-bound lorebook (globe button), which this extension leaves alone.
 - **No per-persona Position choice.** Weyland's prompt works best with the persona in its default
@@ -161,9 +161,9 @@ The extension keeps the editable fields per persona in
 | `pronouns` | string | |
 | `species` | string | Feeds §1/§2. |
 | `degree` | string | *(added 2026-11-24)* Header line only; not scanned. |
-| `description` | string | The free-text description (the extension's own Description field). |
-| `appearance` | string | *(added 2026-11-24)* |
-| `appearanceExcluded` | boolean | Text is kept; block omitted from the native text. |
+| `description` | string | The free-text description (the extension's own Description field). Since 2026-12-15 it holds what was Appearance. |
+| `personality` | string | *(2026-12-15; replaced `appearance`, added 2026-11-24)* Likes, dislikes, speech style. |
+| `personalityExcluded` | boolean | Text is kept; block omitted from the native text. |
 | `room` | string | *(added 2026-11-24)* |
 | `roomExcluded` | boolean | Text is kept; block omitted from the native text. |
 | `relationships` | string | |
@@ -210,7 +210,7 @@ description with what §5 would assemble from the stored fields.
   outside the extension) *(my call — native text wins)*.
 - Read-back parses the extension's own deterministic format (§5): header lines by their labels
   (`FULL NAME:`, `AGE: {{getvar::NNYO}} …`, `GENDER: g (p)` / `GENDER: g` / `PRONOUNS: p`,
-  `SPECIES:`, `DEGREE:`), the bracketed Appearance/Room/Relationships/History blocks, the secrets block and end marker
+  `SPECIES:`, `DEGREE:`), the bracketed Description/Personality/Room/Relationships/History blocks, the secrets block and end marker
   (discarded — regenerated). Anything it can't place goes into Description. A persona's own
   hand-written header that doesn't use these exact labels (e.g. the operator's existing `NAME:` /
   `RACE:` lines) is not parsed — it stays in Description until the user moves it.
@@ -230,11 +230,13 @@ GENDER: <gender> (<pronouns>)
 SPECIES: <species>
 DEGREE: <degree>
 
+[{{user}}'s DESCRIPTION]
 <description>
+[END {{user}}'s DESCRIPTION]
 
-[{{user}}'s APPEARANCE]
-<appearance>
-[END {{user}}'s APPEARANCE]
+[{{user}}'s PERSONALITY]
+<personality>
+[END {{user}}'s PERSONALITY]
 
 [{{user}}'s ROOM]
 <room>
@@ -263,8 +265,9 @@ Rules (operator-decided unless marked):
   - Gender + Pronouns → `GENDER: <gender> (<pronouns>)`; Gender only → `GENDER: <gender>`;
     Pronouns only → `PRONOUNS: <pronouns>` *(my call)*.
   - `DEGREE: <degree>` comes right after Species *(operator, 2026-11-24)*.
-- Appearance block, then Room block *(operator, 2026-11-24)*: each only if filled **and** not
-  excluded.
+- Description block: only if filled; it has no Exclude *(tags: operator, 2026-12-15)*.
+- Personality block, then Room block *(operator, 2026-11-24; Personality replaced Appearance
+  2026-12-15)*: each only if filled **and** not excluded.
 - Relationships block: only if filled **and** not excluded.
 - History block: only if filled **and** not excluded.
 - Secrets block: only if the History block is included *(literal reading of the operator's rule;
@@ -286,7 +289,7 @@ bottom:
    Species, under Pronouns). Two per row on desktop, one per
    row at narrow widths *(my call)*. Age is a number input (min 19, max 90, step 1).
 3. **New "Description" textarea** (the extension's own field, sized like the native one).
-4. **New**: Appearance, Room, Relationships and History textareas, in that order, each with an
+4. **New**: Personality, Room, Relationships and History textareas, in that order, each with an
    "Exclude" checkbox.
 5. **Hidden**: the native "Persona Description" heading and `#persona_description` textarea (kept
    in the DOM, since the extension writes through it), and the native Position heading + selector
@@ -450,3 +453,27 @@ Decisions *(my calls unless noted)*:
   - Prompt itemization shows the block directly after the official Persona Marker, macros resolved,
     end marker last; Exclude toggles remove the right blocks.
   - Official lorebook files unchanged (hash before/after).
+
+### 9. Personality replaces Appearance (2026-12-15, operator)
+
+- **Appearance is renamed Personality** (`personality`, `personalityExcluded`, `[{{user}}'s PERSONALITY]`),
+  in the same place in the block. Its ⓘ tooltip asks for likes, dislikes and speech style, since that is
+  what a subbot has to go on.
+- **Description is wrapped** in `[{{user}}'s DESCRIPTION]` … `[END {{user}}'s DESCRIPTION]`, in the
+  native text and in subbot cards (where `{{user}}` becomes the persona's name). Read-back still treats
+  untagged text as Description.
+- **One-time content swap:** the old Description becomes Personality and the old Appearance becomes
+  Description. It is not a flagged step: `parsePersonaBlock` converts any text that still has an
+  `[{{user}}'s APPEARANCE]` block (old layout, `LEGACY_SECTIONS`). Text written in the new layout never
+  has that block, so the swap can't run twice and can't be undone by accident *(my call, over a "has run"
+  flag that could misfire)*. Consequences:
+  - A persona's native text is rewritten when it's next active (on a refresh), as with any native-wins
+    reconcile; the extension never writes another persona's native text. Subbots read the converted
+    record straight away (`readRecord` reconciles in memory).
+  - Old-layout text without an Appearance block isn't swapped (no persona was in that state).
+  - A persona whose Appearance was excluded would have had it dropped; none was.
+  - Duplicates of old-layout personas and restored old backups convert the same way.
+- `toRecord` keeps only `EMPTY_RECORD`'s keys, so the retired `appearance` keys drop out of stored records.
+- Before shipping, the real code was dry-run over a copy of the live `settings.json`: all 15 personas
+  converted exactly (new Description = old Appearance, new Personality = old Description, everything else
+  unchanged, the result a fixed point of reconcile).

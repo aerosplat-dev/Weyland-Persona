@@ -2,20 +2,22 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
     assemblePersonaBlock, normalizeAge, toRecord, EMPTY_RECORD, END_MARKER, SECRETS_BLOCK,
-    RELATIONSHIPS_OPEN, HISTORY_OPEN, APPEARANCE_OPEN, ROOM_OPEN,
+    RELATIONSHIPS_OPEN, HISTORY_OPEN, PERSONALITY_OPEN, ROOM_OPEN, DESCRIPTION_OPEN, DESCRIPTION_CLOSE,
 } from '../lib/format.js';
+
+const desc = (text) => `${DESCRIPTION_OPEN}\n${text}\n${DESCRIPTION_CLOSE}`;
 
 const full = {
     fullName: 'Alexander Dawson', age: 21, gender: 'Male', pronouns: 'he/him', species: 'Hellhound', degree: 'Biology',
-    description: 'Tall.', appearance: 'Red hair.', appearanceExcluded: false, room: 'Dorm 4B.', roomExcluded: false,
+    description: 'Tall.', personality: 'Red hair.', personalityExcluded: false, room: 'Dorm 4B.', roomExcluded: false,
     relationships: 'Knows Rosa.', relationshipsExcluded: false, history: 'Grew up in Ohio.', historyExcluded: false,
 };
 
 test('full record assembles in spec order', () => {
     assert.equal(assemblePersonaBlock(full), [
         'FULL NAME: Alexander Dawson\nAGE: {{getvar::21YO}} ({{getvar::MCY}})\nGENDER: Male (he/him)\nSPECIES: Hellhound\nDEGREE: Biology',
-        'Tall.',
-        "[{{user}}'s APPEARANCE]\nRed hair.\n[END {{user}}'s APPEARANCE]",
+        desc('Tall.'),
+        "[{{user}}'s PERSONALITY]\nRed hair.\n[END {{user}}'s PERSONALITY]",
         "[{{user}}'s ROOM]\nDorm 4B.\n[END {{user}}'s ROOM]",
         "[{{user}}'s RELATIONSHIPS]\nKnows Rosa.\n[END {{user}}'s RELATIONSHIPS]",
         "[{{user}}'s HISTORY]\nGrew up in Ohio.\n[END {{user}}'s HISTORY]",
@@ -44,15 +46,15 @@ test('excluded relationships drops only that block', () => {
     assert.ok(out.includes(HISTORY_OPEN));
     assert.ok(out.includes(SECRETS_BLOCK));
 });
-test('description only gets just the end marker', () => {
-    assert.equal(assemblePersonaBlock({ description: 'Tall.' }), 'Tall.\n\n' + END_MARKER);
+test('description alone is wrapped in its tags, then the end marker', () => {
+    assert.equal(assemblePersonaBlock({ description: 'Tall.' }), desc('Tall.') + '\n\n' + END_MARKER);
 });
 test('all-empty record assembles to empty string', () => {
     assert.equal(assemblePersonaBlock(EMPTY_RECORD), '');
     assert.equal(assemblePersonaBlock({}), '');
 });
 test('whitespace-only fields count as empty and values are trimmed', () => {
-    assert.equal(assemblePersonaBlock({ description: '  Tall.  ', species: '   ' }), 'Tall.\n\n' + END_MARKER);
+    assert.equal(assemblePersonaBlock({ description: '  Tall.  ', species: '   ' }), desc('Tall.') + '\n\n' + END_MARKER);
 });
 test('toRecord merges, trims, and coerces', () => {
     const r = toRecord({ fullName: ' A ', age: '21', historyExcluded: 1, relationshipsExcluded: undefined });
@@ -83,17 +85,17 @@ test('toRecord accepts only integer ages in the macro range', () => {
     assert.equal(toRecord({ age: 19 }).age, 19);
     assert.equal(toRecord({ age: 90 }).age, 90);
 });
-test('excluding appearance or room drops only that block', () => {
-    const noApp = assemblePersonaBlock({ ...full, appearanceExcluded: true });
-    assert.ok(!noApp.includes(APPEARANCE_OPEN));
-    assert.ok(noApp.includes(ROOM_OPEN) && noApp.includes(RELATIONSHIPS_OPEN) && noApp.includes(HISTORY_OPEN));
+test('excluding personality or room drops only that block', () => {
+    const noPers = assemblePersonaBlock({ ...full, personalityExcluded: true });
+    assert.ok(!noPers.includes(PERSONALITY_OPEN));
+    assert.ok(noPers.includes(ROOM_OPEN) && noPers.includes(RELATIONSHIPS_OPEN) && noPers.includes(HISTORY_OPEN));
     const noRoom = assemblePersonaBlock({ ...full, roomExcluded: true });
     assert.ok(!noRoom.includes(ROOM_OPEN));
-    assert.ok(noRoom.includes(APPEARANCE_OPEN));
+    assert.ok(noRoom.includes(PERSONALITY_OPEN));
 });
-test('appearance or room alone does not add secrets', () => {
-    assert.equal(assemblePersonaBlock({ appearance: 'Tall.' }),
-        "[{{user}}'s APPEARANCE]\nTall.\n[END {{user}}'s APPEARANCE]\n\n" + END_MARKER);
+test('personality or room alone does not add secrets', () => {
+    assert.equal(assemblePersonaBlock({ personality: 'Tall.' }),
+        "[{{user}}'s PERSONALITY]\nTall.\n[END {{user}}'s PERSONALITY]\n\n" + END_MARKER);
     assert.ok(!assemblePersonaBlock({ room: 'Dorm.' }).includes(SECRETS_BLOCK));
 });
 test('degree alone is a header line of its own', () => {
@@ -106,7 +108,7 @@ test('subbot fields are coerced, the summary capped, and never assembled', () =>
     assert.equal(r.subbotLocation, 'Room 271');
     assert.equal(r.subbotSummary.length, 100);
     assert.equal(assemblePersonaBlock({ description: 'Tall.', subbot: true, subbotLocation: 'Room 271', subbotSummary: 'Quiet.' }),
-        'Tall.\n\n' + END_MARKER);
+        desc('Tall.') + '\n\n' + END_MARKER);
 });
 test('subbot roster fields are single-line: line breaks become spaces', () => {
     const r = toRecord({ subbotSummary: 'Sleepy\ntanuki\r\n\nthrift swap', subbotLocation: 'Room\n214' });

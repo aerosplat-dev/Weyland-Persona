@@ -8,7 +8,7 @@ import {
 
 const alex = toRecord({
     fullName: 'Alexander "{{user}}" Dawson', age: 21, gender: 'Male', pronouns: 'he/him', species: 'Hellhound',
-    degree: 'Biology', description: '{{user}} is tall. <USER> hates mornings.', appearance: 'Red hair.',
+    degree: 'Biology', description: '{{user}} is tall. <USER> hates mornings.', personality: 'Red hair.',
     history: 'Grew up in Ohio.', relationships: 'Knows Rosa.', relationshipsExcluded: true,
     subbot: true, subbotLocation: 'Room 271', subbotSummary: 'Quiet transfer who fixes bikes',
 });
@@ -18,8 +18,8 @@ test('subbot block names the persona, drops the secrets block and excluded secti
     const rule = '='.repeat(20);
     assert.ok(block.startsWith(`${rule}\nAlex's Character Info\n${rule}\n\nFULL NAME: Alexander "Alex" Dawson\n`));
     assert.ok(block.endsWith(END_MARKER.replace('{{user}}', 'Alex')));
-    assert.ok(block.includes('Alex is tall. Alex hates mornings.'));
-    assert.ok(block.includes("[Alex's APPEARANCE]\nRed hair.\n[END Alex's APPEARANCE]"));
+    assert.ok(block.includes("[Alex's DESCRIPTION]\nAlex is tall. Alex hates mornings.\n[END Alex's DESCRIPTION]"));
+    assert.ok(block.includes("[Alex's PERSONALITY]\nRed hair.\n[END Alex's PERSONALITY]"));
     assert.ok(block.includes("[Alex's HISTORY]"));
     assert.ok(!block.includes('Knows Rosa.'));
     assert.ok(!block.includes(SECRETS_BLOCK.replaceAll('{{user}}', 'Alex')));
