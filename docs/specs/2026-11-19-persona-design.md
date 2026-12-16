@@ -470,10 +470,16 @@ Decisions *(my calls unless noted)*:
   - A persona's native text is rewritten when it's next active (on a refresh), as with any native-wins
     reconcile; the extension never writes another persona's native text. Subbots read the converted
     record straight away (`readRecord` reconciles in memory).
-  - Old-layout text without an Appearance block isn't swapped (no persona was in that state).
-  - A persona whose Appearance was excluded would have had it dropped; none was.
+  - A store record still in the old shape (`appearance`, no `personality`: `isLegacyRecord`) is converted
+    together with its text (`reconcile` → `convertLegacy`), with or without an Appearance block, and before
+    the "text matches the store" shortcut (also in `controller.edit` and `readRecord`). Old-layout excluded
+    sections carry over as usual; an excluded Appearance becomes Description (no Exclude there) rather than
+    being lost *(my call)*. An old store whose text is already in the new layout is not swapped.
+  - Text with no store record and no Appearance block (never edited with the extension) stays as written.
   - Duplicates of old-layout personas and restored old backups convert the same way.
 - `toRecord` keeps only `EMPTY_RECORD`'s keys, so the retired `appearance` keys drop out of stored records.
+- An independent review confirmed the swap runs once and never writes another persona's native text;
+  its two latent findings (excluded or missing Appearance) are handled above.
 - Before shipping, the real code was dry-run over a copy of the live `settings.json`: all 15 personas
   converted exactly (new Description = old Appearance, new Personality = old Description, everything else
   unchanged, the result a fixed point of reconcile).

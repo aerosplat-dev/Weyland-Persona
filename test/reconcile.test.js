@@ -71,3 +71,38 @@ test('subbot settings survive a native-wins reconcile', () => {
     assert.equal(out.record.subbotLocation, 'Room 271');
     assert.equal(out.record.subbotSummary, 'Quiet.');
 });
+
+// --- Stores still in the pre-2026-12-15 shape (appearance, no personality) ---
+
+test('old store + old text without an Appearance block still converts', () => {
+    const out = reconcile({ fullName: 'Bob', description: 'Chatty.', appearance: '', appearanceExcluded: false }, 'FULL NAME: Bob\n\nChatty.\n\n' + END_MARKER);
+    assert.equal(out.record.personality, 'Chatty.');
+    assert.equal(out.record.description, '');
+    assert.equal(out.record.fullName, 'Bob');
+});
+test('an excluded old Appearance is not lost: it becomes Description', () => {
+    const prev = { fullName: 'Bob', description: 'D', appearance: 'A', appearanceExcluded: true, room: 'R', roomExcluded: true };
+    const out = reconcile(prev, 'FULL NAME: Bob\n\nD\n\n' + END_MARKER);
+    assert.equal(out.record.description, 'A');
+    assert.equal(out.record.personality, 'D');
+    assert.equal(out.record.room, 'R');
+    assert.equal(out.record.roomExcluded, true);
+    assert.ok(out.nativeText.includes(desc('A')) && !out.nativeText.includes('[{{user}}\'s ROOM]'));
+});
+test('an old store whose text happens to assemble the same still converts (no early return)', () => {
+    const prev = { fullName: 'Bob', description: '', appearance: 'Tall.', appearanceExcluded: true };
+    const text = 'FULL NAME: Bob\n\n' + END_MARKER;
+    assert.equal(assemblePersonaBlock(prev), text);
+    const out = reconcile(prev, text);
+    assert.equal(out.record.description, 'Tall.');
+    assert.ok(!('appearance' in out.record));
+});
+test('an old store with text already in the new layout is not swapped', () => {
+    const current = toRecord({ description: 'Tall.', personality: 'Shy.' });
+    const out = reconcile({ description: 'stale', appearance: 'stale' }, assemblePersonaBlock(current));
+    assert.deepEqual(out.record, current);
+});
+test('converting twice changes nothing', () => {
+    const once = reconcile({ description: 'D', appearance: 'A', appearanceExcluded: false }, "D\n\n[{{user}}'s APPEARANCE]\nA\n[END {{user}}'s APPEARANCE]\n\n" + END_MARKER);
+    assert.deepEqual(reconcile(once.record, once.nativeText), once);
+});

@@ -395,3 +395,23 @@ test('a stale panel still applies a subbot toggle, while dropping block-field ed
     assert.equal(t.store.get('a').description, 'Changed elsewhere.');
     assert.equal(t.state.rendered.subbot, true);
 });
+
+test('an old-shape store: edit converts first, and a subbot read converts in memory without writing', () => {
+    const oldText = "FULL NAME: Bob\n\nChatty.\n\n" + END_MARKER;
+    const t = setup({ names: { a: 'Alice', b: 'Bob' }, native: { a: oldText, b: oldText } });
+    const old = { fullName: 'Bob', description: 'Chatty.', appearance: 'Tall.', appearanceExcluded: true, subbot: true };
+    t.store.set('a', old);
+    t.store.set('b', old);
+    // store.set normalises through toRecord, so put the old shape back the way an old settings file holds it.
+    t.settings['Weyland-Persona'].personas.a = { ...old };
+    t.settings['Weyland-Persona'].personas.b = { ...old };
+    t.controller.edit({ subbotSummary: 'Loud.' });
+    assert.equal(t.store.get('a').description, 'Tall.');
+    assert.equal(t.store.get('a').personality, 'Chatty.');
+    assert.equal(t.store.get('a').subbotSummary, 'Loud.');
+    assert.ok(!('appearance' in t.store.get('a')));
+    const [bob] = t.controller.getSubbots([]);
+    assert.equal(bob.record.description, 'Tall.');
+    assert.equal(bob.record.personality, 'Chatty.');
+    assert.equal(t.state.native.b, oldText, 'another persona\'s native text is never written');
+});
