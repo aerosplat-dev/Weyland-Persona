@@ -14,7 +14,7 @@ import { buildSubbotEntries } from './lib/subbot.js';
 import { mountPanel } from './lib/ui/panel.js';
 import { mountPopout } from './lib/ui/popout.js';
 import { mountSubbotBadges } from './lib/ui/subbotBadges.js';
-import { EXPRESSION_LABELS, OUTFIT_IDS, countImages, isHideNsfw, sameName } from './lib/expressions/core.js';
+import { EXPRESSION_LABELS, OUTFIT_IDS, countImages, isHideNsfw, matchPersona } from './lib/expressions/core.js';
 import { answerManifest, installManifestBridge } from './lib/expressions/bridge.js';
 import { createExpressionStorage } from './lib/expressions/storage.js';
 import { createPersonaSide } from './lib/expressions/personaSide.js';
@@ -84,7 +84,7 @@ const expressionStorage = createExpressionStorage({
 try {
     installManifestBridge(window, (url) => answerManifest(url, {
         findPersona: (name) => {
-            const found = controller.getSubbots(reservedNames()).find(subbot => sameName(subbot.name, name));
+            const found = matchPersona(controller.getSubbots(reservedNames()), name);
             return found ? { id: found.id } : null;
         },
         listSets: (id) => expressionStorage.listSets(id),
@@ -140,12 +140,15 @@ function updateExpressionCount(knownSets = null) {
     }).catch((error) => logError('Counting the persona expressions', error));
 }
 
+/** The open Upload Expressions window, if any; it edits the persona it was opened for. */
+let expressionWindow = null;
+
 function openExpressions() {
     const id = personas.user_avatar;
     const name = power_user.personas?.[id];
     if (!id || !name) return;
     try {
-        openExpressionWindow({
+        expressionWindow = openExpressionWindow({
             personaName: name,
             avatarId: id,
             storage: expressionStorage,
@@ -180,6 +183,11 @@ function refreshBadges() {
 }
 
 function safeRefresh() {
+    // A persona switch (a script or slash command; the window covers the persona list) closes the window.
+    if (expressionWindow && expressionWindow.avatarId !== personas.user_avatar) {
+        expressionWindow.close();
+        expressionWindow = null;
+    }
     try {
         controller.refresh();
     } catch (error) {

@@ -51,13 +51,15 @@ the persona list.
 **Expressions.** **Upload Expressions** (under the header fields) opens a window laid out like a
 Registrar character's expression page: Clothed, Underwear and Nude sets of the same 28 expressions.
 Click a tile or drop an image on it, crop it to 768 x 1280 and press **Upload**; each image is saved
-straight away, and the × on a tile removes it. PNG, WebP and AVIF are accepted. On a phone each set
-becomes a swipe carousel. The count next to the button shows how many of the 84 images the persona
-has. Images are stored next to the downloaded Registrar sets, in the `characters` folder as
-`Registrar-Persona-<avatar file name>`.
+straight away, and the × on a tile removes it. PNG, WebP and AVIF are accepted. The window follows your
+theme; on a computer you can drag it by its title bar and resize it from the corner. On a phone it fills
+the screen and each set becomes a swipe carousel. The count next to the button shows how many of the
+84 images the persona has. Images are stored next to the downloaded Registrar sets, in the `characters`
+folder, as `Registrar-Persona-` followed by the avatar file name and a short code.
 
 - **As a subbot:** with **Use as Subbot** on, Registrar Expressions shows the persona's images when
-  it speaks in roleplay as `__Name:__`, just as it does for a Registrar character. Uploads or removals
+  it speaks in roleplay as `__Name:__` (the first name alone works too, unless two persona subbots
+  share it), just as it does for a Registrar character. Uploads or removals
   show after a page reload once that name has already appeared.
 - **On the right while you play the persona:** tick **Show on the right while I'm this persona** and
   the right-hand side-character portrait shows your active persona instead of a side character. The

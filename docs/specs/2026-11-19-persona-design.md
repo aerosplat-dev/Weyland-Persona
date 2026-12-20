@@ -492,14 +492,24 @@ side-character slot for the active persona. No official file, lorebook or settin
 
 **Upload window.** An **Upload Expressions** button in the persona panel (always shown, not only with
 Use as Subbot: the active-persona option doesn't need subbot mode *(operator)*) opens an in-page window
-that looks like the Expressions section of a registrar.weybooru.com character page (operator supplied the
-page source; colours, spacing and Rajdhani font from the Registrar's public `base.css`):
+laid out like the Expressions section of a registrar.weybooru.com character page (operator supplied the
+page source). **Look (revised 2026-12-20, operator):** the first build copied the Registrar's own styling
+(colours and Rajdhani font from its `base.css`); the operator asked instead that it fit the Pop Out window
+and follow the system theme. So it uses the Pop Out's frame (shared `.wtp-window` / `.wtp-titlebar`
+classes: crimson border, WEYLAND wordmark, close button; draggable on desktop, full screen at 700px and
+below), and everything inside follows the theme the way core's popups do: `--SmartThemeBlurTintColor`
+surface over a blurred `--black30a` backdrop, theme text/border/quote colours, the inherited font, core's
+`<code>` and `.menu_button` (so theme custom CSS such as Aesthetica's restyles them), no bundled font.
 Clothed / Underwear / Nude Expressions, each a grid of the 28 labels in the Registrar's order
 (`admiration` … `surprise`, the same list as core's and registrar-expressions' defaults). Each tile: the
 label, a round ✕ remove button, a 3:5 thumbnail; an empty tile is dashed with an import icon. Click a
 tile or drop a file on it; PNG, WebP and AVIF only; a crop dialog (Cancel / Upload) locked to 768×1280
-with Cropper.js (core ships it as a global). 7 / 6 / 5 columns by width; at 700px and below the grid
-becomes the Registrar's swipe carousel (centred active tile; tapping another tile centres it first).
+with Cropper.js (core ships it as a global). 7 to 3 columns by the window's own width (container queries,
+so resizing the window reflows it); at 700px and below the grid becomes the Registrar's swipe carousel
+(centred active tile; tapping another tile centres it first). The window stops its events at its edge:
+core's `<body>` drop handler would otherwise import a dropped image as a character, and core's `<html>`
+outside-click handler would close the persona drawer behind it. One crop dialog at a time; dialogs take
+focus, Tab stays in the topmost one, and focus returns when it closes.
 *My calls:* each Upload writes its file at once and ✕ deletes it (no Save step, no "changed" state);
 crops are saved as WebP where the browser can encode it, PNG otherwise (84 full-size PNGs would be
 ~100 MB); one image per label, like the Registrar; the guideline bullets drop the Registrar-only lines.
@@ -507,8 +517,9 @@ The window edits the active persona, like the rest of the panel.
 
 **Storage.** `characters/Registrar-Persona-<avatar>/<clothed|underwear|nude>/<label>.<ext>`: the same
 place and layout the WeyPhone Registrar downloads use (`characters/Registrar-<id>/…`) *(operator)*.
-`<avatar>` is the persona's avatar file name without extension, reduced to `[A-Za-z0-9_-]`, so a rename
-keeps the set. The Registrar's download cleanup only considers `Registrar-<digits>` folders that carry
+`<avatar>` is the persona's avatar file name without extension, reduced to `[A-Za-z0-9_-]`, plus an
+8-digit hash of the full file name, so personas whose names reduce the same (`a.png` / `a.webp`,
+`Ölaf` / `Ülaf`, `Alex` / `alex` on a case-blind disk) never share a set. The Registrar's download cleanup only considers `Registrar-<digits>` folders that carry
 its `registrar-expressions.json`, so it never touches these and they can't collide with an import; we
 never write that file. Files go through core's `/api/sprites/upload|get|delete` (core's upload makes
 only one folder level, so the persona folder is created first). A deleted persona's folder is left in
@@ -521,10 +532,13 @@ the library list was ruled out: WeyPhone's own Registrar app reads the same list
 (`Weyland-WeyPhone/lib/registrar.js:22`). Instead a narrow `window.fetch` wrapper (the bundled `adj`
 extension wraps fetch the same way) answers that one request, only when the name is a current persona
 subbot (as `getSubbots` decides: opted in, not the active persona, not reserved) with at least one
-uploaded image: the outfit's images as `[{label, path}]`, or a 404 for an empty outfit so the system
-falls back to Clothed itself. Everything else, including subbots without uploads, goes to the network
-untouched. Names compare case-insensitively, accents kept (as in lore); registrar-expressions' own
-first-name retry still applies. Known limits: it caches each answer for the page load, so new uploads
+uploaded image: the outfit's images as `[{label, path}]`, or a 404 for an empty Underwear/Nude set so the
+system falls back to Clothed itself. An empty Clothed set answers a list with no usable image instead of a
+404: a miss there would send registrar-expressions on to the live Registrar by first name, which could show
+a stranger's portrait. Everything else, including subbots without uploads, goes to the network
+untouched. Names compare case-insensitively, accents kept (as in lore); a name also matches the one subbot
+whose first name it is (registrar-expressions retries a full-name label by first name, and the model often
+writes only that); two subbots sharing it match neither. Known limits: it caches each answer for the page load, so new uploads
 or subbot changes show after a reload once that name has been looked up; if the official extension
 changes that request, persona expressions quietly stop (nothing else breaks). The wrapper is installed
 when the extension loads and never throws (any error falls through to the original fetch).

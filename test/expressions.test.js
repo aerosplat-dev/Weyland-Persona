@@ -5,13 +5,13 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import {
-    EXPRESSION_LABELS, OUTFIT_IDS, MANIFEST_BASE, personaFolder, outfitFolder, isAllowedImage, extensionFor,
+    EXPRESSION_LABELS, OUTFIT_IDS, MANIFEST_BASE, personaFolder, outfitFolder, isAllowedImage, extensionFor, matchPersona,
     isHideNsfw, normalizeOutfit, sceneOutfit, countImages, pickExpression, parseManifestUrl, sameName,
     lastMessages, moodText, moodLabel, sidesValue,
 } from '../lib/expressions/core.js';
 import { answerManifest, installManifestBridge } from '../lib/expressions/bridge.js';
 import { createExpressionStorage } from '../lib/expressions/storage.js';
-import { resolvePersonaSide } from '../lib/expressions/personaSide.js';
+import { createMoodReader, resolvePersonaSide } from '../lib/expressions/personaSide.js';
 import { toRecord, STORE_ONLY_FIELDS } from '../lib/format.js';
 import { reconcile } from '../lib/reconcile.js';
 
@@ -28,15 +28,23 @@ test('the 28 labels match registrar-expressions\' defaults, in the Registrar\'s 
 });
 
 test('persona folders sit beside the Registrar downloads but never match their cleanup pattern', () => {
-    assert.equal(personaFolder('1734567890-Alex.png'), 'Registrar-Persona-1734567890-Alex');
-    assert.equal(personaFolder('user-default.png'), 'Registrar-Persona-user-default');
-    assert.equal(personaFolder('Yūto Tanaka.webp'), 'Registrar-Persona-Y_to_Tanaka');
-    assert.equal(personaFolder('../../etc/passwd'), 'Registrar-Persona-______etc_passwd');
+    const hashed = /^Registrar-Persona-[A-Za-z0-9_-]+-[0-9a-f]{8}$/;
+    assert.match(personaFolder('1734567890-Alex.png'), /^Registrar-Persona-1734567890-Alex-[0-9a-f]{8}$/);
+    assert.match(personaFolder('user-default.png'), /^Registrar-Persona-user-default-[0-9a-f]{8}$/);
+    assert.match(personaFolder('Yūto Tanaka.webp'), /^Registrar-Persona-Y_to_Tanaka-[0-9a-f]{8}$/);
+    // Nothing but [A-Za-z0-9_-]: no path separators or dots survive.
+    assert.match(personaFolder('../../etc/passwd'), /^Registrar-Persona-etc_passwd-[0-9a-f]{8}$/);
+    assert.match(personaFolder('???.png'), /^Registrar-Persona-persona-[0-9a-f]{8}$/);
+    assert.match(personaFolder('.png'), hashed);
     assert.equal(personaFolder(''), null);
-    assert.equal(personaFolder('.png'), null);
-    assert.equal(personaFolder('???.png'), null);
+    assert.equal(personaFolder('   '), null);
+    assert.equal(personaFolder('Alex.png'), personaFolder('Alex.png'), 'stable');
+    // Names that clean up the same still get their own folders (also on a case-blind disk).
+    for (const [a, b] of [['a.png', 'a.webp'], ['a b.png', 'a_b.png'], ['Ölaf.png', 'Ülaf.png'], ['Alex.png', 'alex.png']]) {
+        assert.notEqual(personaFolder(a).toLowerCase(), personaFolder(b).toLowerCase(), `${a} / ${b}`);
+    }
     assert.doesNotMatch(personaFolder('12345.png'), /^Registrar-(\d+)$/);
-    assert.equal(outfitFolder('a.png', 'underwear'), 'Registrar-Persona-a/underwear');
+    assert.equal(outfitFolder('a.png', 'underwear'), `${personaFolder('a.png')}/underwear`);
     assert.equal(outfitFolder('a.png', 'swimsuit'), null);
     assert.equal(outfitFolder('', 'clothed'), null);
 });
@@ -160,6 +168,28 @@ test('the bridge answers only for a persona subbot with uploads', async () => {
     assert.equal(await answerManifest(`${MANIFEST_BASE}Y%C5%ABto/swimsuit`, deps), undefined);
     const noUploads = { ...deps, listSets: async () => ({ clothed: [], underwear: [], nude: [] }) };
     assert.equal(await answerManifest(`${MANIFEST_BASE}Y%C5%ABto/clothed`, noUploads), undefined, 'no uploads: today\'s behaviour');
+
+    // Only underwear uploaded: Clothed must end registrar-expressions' lookup, not send it on to the live
+    // Registrar by first name (a stranger's portrait). The list has nothing it can show.
+    const underwearOnly = { ...deps, listSets: async () => ({ clothed: [], underwear: [sprite('underwear', 'joy')], nude: [] }) };
+    const clothed = await answerManifest(`${MANIFEST_BASE}Y%C5%ABto/clothed`, underwearOnly);
+    assert.equal(clothed.status, 200);
+    const list = JSON.parse(clothed.body);
+    assert.ok(list.length > 0, 'non-empty, so there is no first-name retry');
+    assert.ok(list.every(entry => !entry.path), 'and no usable image');
+    assert.equal((await answerManifest(`${MANIFEST_BASE}Y%C5%ABto/nude`, underwearOnly)).status, 404, 'still falls back to Clothed');
+});
+
+test('a lookup name matches a persona subbot by full name, else by a first name only one of them has', () => {
+    const subbots = [{ name: 'Alex Smith' }, { name: 'Yūto Tanaka' }, { name: 'Sam Reed' }, { name: 'Sam Cole' }, { name: 'Mira' }];
+    assert.equal(matchPersona(subbots, 'alex smith')?.name, 'Alex Smith');
+    assert.equal(matchPersona(subbots, 'alex')?.name, 'Alex Smith', 'registrar-expressions\' first-name retry, or a short label');
+    assert.equal(matchPersona(subbots, 'YŪTO')?.name, 'Yūto Tanaka');
+    assert.equal(matchPersona(subbots, 'mira')?.name, 'Mira');
+    assert.equal(matchPersona(subbots, 'sam'), null, 'two Sams: no guess');
+    assert.equal(matchPersona(subbots, 'Alex Jones'), null, 'a different full name is not a first-name match');
+    assert.equal(matchPersona(subbots, ''), null);
+    assert.equal(matchPersona(undefined, 'alex'), null);
 });
 
 test('the fetch wrapper passes everything else through and never throws', async () => {
@@ -219,12 +249,13 @@ test('storage creates the persona folder first, then writes, lists and removes i
     const storage = createExpressionStorage({ fetchImpl: server.fetchImpl, getHeaders: (o = {}) => { headers.push(o); return {}; } });
     const blob = new Blob(['x'], { type: 'image/webp' });
     await storage.upload('Alex.png', 'clothed', 'joy', blob, 'webp');
-    assert.deepEqual([...server.files.get('Registrar-Persona-Alex')], [], 'placeholder removed again');
-    assert.equal(server.files.get('Registrar-Persona-Alex/clothed').get('joy'), 'joy.webp');
+    const folder = personaFolder('Alex.png');
+    assert.deepEqual([...server.files.get(folder)], [], 'placeholder removed again');
+    assert.equal(server.files.get(`${folder}/clothed`).get('joy'), 'joy.webp');
     assert.ok(headers.some(o => o.omitContentType), 'multipart uploads let the browser set the content type');
 
     let sets = await storage.listSets('Alex.png');
-    assert.deepEqual(sets.clothed, [{ label: 'joy', path: '/characters/Registrar-Persona-Alex/clothed/joy.webp' }]);
+    assert.deepEqual(sets.clothed, [{ label: 'joy', path: `/characters/${folder}/clothed/joy.webp` }]);
     assert.deepEqual(sets.underwear, []);
 
     await storage.upload('Alex.png', 'underwear', 'joy', blob, 'webp');
@@ -237,7 +268,7 @@ test('storage creates the persona folder first, then writes, lists and removes i
     sets = await storage.listSets('Alex.png');
     assert.deepEqual(sets.clothed, []);
     await storage.remove('Nobody.png', 'clothed', 'joy'); // 404 folder: already gone, not an error
-    await assert.rejects(storage.upload('???.png', 'clothed', 'joy', blob, 'webp'));
+    await assert.rejects(storage.upload('', 'clothed', 'joy', blob, 'webp'), 'no avatar, no folder');
     await assert.rejects(storage.upload('Alex.png', 'swimsuit', 'joy', blob, 'webp'));
 });
 
@@ -272,4 +303,42 @@ test('the right-side option is a store-only flag that survives reconcile', () =>
     const { record } = reconcile(previous, 'FULL NAME: Sam\n\n====================\nEnd {{user}}\'s Character Info\n====================');
     assert.equal(record.sideExpressions, true);
     assert.equal(record.fullName, 'Sam');
+});
+
+test('the mood reader sends one request per text, even while refreshes overlap, and retries failures', async () => {
+    let loads = 0;
+    const requests = [];
+    let failNext = false;
+    let release;
+    const gate = new Promise((resolve) => { release = resolve; });
+    const read = createMoodReader({
+        loadClassifier: async () => {
+            loads++;
+            return async (text, api) => {
+                requests.push([text, api]);
+                await gate;
+                if (failNext) { failNext = false; throw new Error('classifier down'); }
+                return text.includes('happy') ? 'JOY' : 'Anger';
+            };
+        },
+        max: 2,
+    });
+    const first = read('I am so happy!');
+    const overlapping = read('I am so happy!');
+    release();
+    assert.equal(await first, 'joy');
+    assert.equal(await overlapping, 'joy');
+    assert.equal(requests.length, 1, 'the second refresh reused the pending request');
+    assert.deepEqual(requests[0], ['I am so happy!', 0], 'core\'s local classifier');
+    assert.equal(await read('I am so happy!'), 'joy');
+    assert.equal(requests.length, 1, 'finished labels are kept');
+
+    failNext = true;
+    await assert.rejects(read('this makes me angry'));
+    assert.equal(await read('this makes me angry'), 'anger', 'a failure is not cached');
+    assert.equal(loads, 1, 'the classifier module is loaded once');
+
+    await read('third text');
+    await read('I am so happy!');
+    assert.equal(requests.filter(([t]) => t === 'I am so happy!').length, 2, 'the cache is bounded');
 });
