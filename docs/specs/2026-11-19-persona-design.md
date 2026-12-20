@@ -483,3 +483,69 @@ Decisions *(my calls unless noted)*:
 - Before shipping, the real code was dry-run over a copy of the live `settings.json`: all 15 personas
   converted exactly (new Description = old Appearance, new Personality = old Description, everything else
   unchanged, the result a fixed point of reconcile).
+
+### 10. Expression sets (2026-12-20, operator)
+
+A persona gets the same three expression sets a Registrar character has, used two ways: by the
+official expression system when a persona subbot speaks (`__Name:__`), and, opt-in, in the right-hand
+side-character slot for the active persona. No official file, lorebook or setting is written.
+
+**Upload window.** An **Upload Expressions** button in the persona panel (always shown, not only with
+Use as Subbot: the active-persona option doesn't need subbot mode *(operator)*) opens an in-page window
+that looks like the Expressions section of a registrar.weybooru.com character page (operator supplied the
+page source; colours, spacing and Rajdhani font from the Registrar's public `base.css`):
+Clothed / Underwear / Nude Expressions, each a grid of the 28 labels in the Registrar's order
+(`admiration` … `surprise`, the same list as core's and registrar-expressions' defaults). Each tile: the
+label, a round ✕ remove button, a 3:5 thumbnail; an empty tile is dashed with an import icon. Click a
+tile or drop a file on it; PNG, WebP and AVIF only; a crop dialog (Cancel / Upload) locked to 768×1280
+with Cropper.js (core ships it as a global). 7 / 6 / 5 columns by width; at 700px and below the grid
+becomes the Registrar's swipe carousel (centred active tile; tapping another tile centres it first).
+*My calls:* each Upload writes its file at once and ✕ deletes it (no Save step, no "changed" state);
+crops are saved as WebP where the browser can encode it, PNG otherwise (84 full-size PNGs would be
+~100 MB); one image per label, like the Registrar; the guideline bullets drop the Registrar-only lines.
+The window edits the active persona, like the rest of the panel.
+
+**Storage.** `characters/Registrar-Persona-<avatar>/<clothed|underwear|nude>/<label>.<ext>`: the same
+place and layout the WeyPhone Registrar downloads use (`characters/Registrar-<id>/…`) *(operator)*.
+`<avatar>` is the persona's avatar file name without extension, reduced to `[A-Za-z0-9_-]`, so a rename
+keeps the set. The Registrar's download cleanup only considers `Registrar-<digits>` folders that carry
+its `registrar-expressions.json`, so it never touches these and they can't collide with an import; we
+never write that file. Files go through core's `/api/sprites/upload|get|delete` (core's upload makes
+only one folder level, so the persona folder is created first). A deleted persona's folder is left in
+place *(my call: nothing is deleted unasked)*.
+
+**Persona subbots in roleplay (option D, operator).** registrar-expressions finds a speaker's images
+as an official character, then a downloaded Registrar character (via the WeyPhone library list), then
+by asking `https://registrar.weybooru.com/expressions/<name>/<outfit>` with `fetch`. Adding personas to
+the library list was ruled out: WeyPhone's own Registrar app reads the same list
+(`Weyland-WeyPhone/lib/registrar.js:22`). Instead a narrow `window.fetch` wrapper (the bundled `adj`
+extension wraps fetch the same way) answers that one request, only when the name is a current persona
+subbot (as `getSubbots` decides: opted in, not the active persona, not reserved) with at least one
+uploaded image: the outfit's images as `[{label, path}]`, or a 404 for an empty outfit so the system
+falls back to Clothed itself. Everything else, including subbots without uploads, goes to the network
+untouched. Names compare case-insensitively, accents kept (as in lore); registrar-expressions' own
+first-name retry still applies. Known limits: it caches each answer for the page load, so new uploads
+or subbot changes show after a reload once that name has been looked up; if the official extension
+changes that request, persona expressions quietly stop (nothing else breaks). The wrapper is installed
+when the extension loads and never throws (any error falls through to the original fetch).
+
+**Active persona on the right (operator).** A per-persona **Show on the right while I'm this persona**
+checkbox (store-only `sideExpressions`) next to the button. While the active persona has it ticked and
+has at least one image, and registrar-expressions' portraits are mounted with a chat open:
+- registrar-expressions keeps running unchanged; our CSS hides its right portrait and our own portrait
+  sits in the same spot, built from its classes (`registrar-expression-holder registrar-expression-right`,
+  `registrar-expression-img`), so position, mirroring, phone layout and the peek button behave the same.
+  We don't set its `SideCharacters` variable: that would also stop it placing Registrar characters on the
+  left (`registrar-expressions/index.js:772`). We keep `body[expressions-sides]` right for the phone layout.
+- **Mood** from the last user message, through core's exported `getExpressionLabel(text, 0)` (the local
+  classifier, as registrar-expressions calls it at `index.js:400`), loaded only once the portraits are
+  mounted so a disabled expressions extension is never started. Re-read when a message is sent, edited or
+  deleted, and on chat or persona change; the result is cached per message text. Too short (< 8 chars, as
+  theirs) or no classifier → neutral. Runs on phones too *(my call: one request per message sent; theirs
+  skips phones for its own side characters)*.
+- **Outfit follows the main character, as for side characters (operator):** a read-only copy of
+  registrar-expressions' `getActiveOutfit` (left portrait's `data-sprite-folder-name` outfit, else
+  `[LG]`/`[NK]` in the last model reply, else regular; hide-NSFW forces Clothed), normalised to
+  clothed/underwear/nude. Missing outfit → Clothed, missing mood → neutral.
+- Only the newest refresh paints (as theirs). Without uploads, with the box unticked, or with no chat,
+  the normal side character shows *(my call)*.
