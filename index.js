@@ -14,9 +14,17 @@ import { buildSubbotEntries } from './lib/subbot.js';
 import { mountPanel } from './lib/ui/panel.js';
 import { mountPopout } from './lib/ui/popout.js';
 import { mountSubbotBadges } from './lib/ui/subbotBadges.js';
+import { EXPRESSION_LABELS, OUTFIT_IDS, countImages, isHideNsfw, sameName } from './lib/expressions/core.js';
+import { answerManifest, installManifestBridge } from './lib/expressions/bridge.js';
+import { createExpressionStorage } from './lib/expressions/storage.js';
+import { createPersonaSide } from './lib/expressions/personaSide.js';
+import { openExpressionWindow } from './lib/ui/expressionWindow.js';
 
 const LOG_PREFIX = `[${MODULE_NAME}]`;
 const SPECIES_PROMPT_KEY = 'Weyland-Persona-species';
+const EXPRESSION_TOTAL = EXPRESSION_LABELS.length * OUTFIT_IDS.length;
+/** Enough of the chat for the last user message and model reply; always a copy, never the live array. */
+const CHAT_TAIL = 50;
 
 const { eventSource, eventTypes, substituteParams, setExtensionPrompt } = SillyTavern.getContext();
 
@@ -45,7 +53,7 @@ function setSpeciesScanText(text) {
     setExtensionPrompt(SPECIES_PROMPT_KEY, text, extension_prompt_types.NONE, 0, true);
 }
 
-let panel = { render() {} };
+let panel = { render() {}, setExpressionCount() {} };
 let badges = { refresh() {} };
 
 const host = {
@@ -64,6 +72,93 @@ const host = {
 
 const store = createStore(() => SillyTavern.getContext().extensionSettings);
 const controller = createController({ store, host });
+
+// --- Expression sets (spec §10) ---
+
+const expressionStorage = createExpressionStorage({
+    fetchImpl: (...args) => window.fetch(...args),
+    getHeaders: (options) => SillyTavern.getContext().getRequestHeaders(options),
+});
+
+// Option D: registrar-expressions' live Registrar lookup is answered for persona subbots with uploads.
+try {
+    installManifestBridge(window, (url) => answerManifest(url, {
+        findPersona: (name) => {
+            const found = controller.getSubbots(reservedNames()).find(subbot => sameName(subbot.name, name));
+            return found ? { id: found.id } : null;
+        },
+        listSets: (id) => expressionStorage.listSets(id),
+    }));
+} catch (error) {
+    logError('Adding persona expressions to roleplay', error);
+}
+
+const personaSide = createPersonaSide({
+    getActive: () => {
+        const id = personas.user_avatar;
+        if (!id || !Object.hasOwn(power_user.personas ?? {}, id)) return null;
+        return { id, enabled: store.get(id)?.sideExpressions === true };
+    },
+    listSets: (id) => expressionStorage.listSets(id),
+    readScene: () => {
+        const context = SillyTavern.getContext();
+        return {
+            messages: (SillyTavern.getContext().chat ?? []).slice(-CHAT_TAIL),
+            chatOpen: Boolean(context.chatId),
+            hideNsfw: isHideNsfw(context.chatMetadata?.variables, context.extensionSettings?.variables?.global),
+        };
+    },
+    // Only asked once registrar-expressions' portraits are mounted, so core's expressions module is already loaded
+    // (registrar-expressions depends on it): the same instance, never a disabled extension started by us.
+    loadClassifier: () => import('/scripts/extensions/expressions/index.js').then((module) => {
+        if (typeof module.getExpressionLabel !== 'function') throw new Error('getExpressionLabel not found');
+        return module.getExpressionLabel;
+    }),
+});
+
+function schedulePersonaSide() {
+    try {
+        personaSide.schedule();
+    } catch (error) {
+        logError('Updating the persona expression', error);
+    }
+}
+
+let countRequest = 0;
+/** The "n / 84" next to Upload Expressions, for the active persona. */
+function updateExpressionCount(knownSets = null) {
+    const id = personas.user_avatar;
+    const thisRequest = ++countRequest;
+    if (knownSets) {
+        panel.setExpressionCount(countImages(knownSets), EXPRESSION_TOTAL);
+        return;
+    }
+    panel.setExpressionCount(null);
+    if (!id || !Object.hasOwn(power_user.personas ?? {}, id)) return;
+    expressionStorage.listSets(id).then((sets) => {
+        if (thisRequest === countRequest && personas.user_avatar === id) panel.setExpressionCount(countImages(sets), EXPRESSION_TOTAL);
+    }).catch((error) => logError('Counting the persona expressions', error));
+}
+
+function openExpressions() {
+    const id = personas.user_avatar;
+    const name = power_user.personas?.[id];
+    if (!id || !name) return;
+    try {
+        openExpressionWindow({
+            personaName: name,
+            avatarId: id,
+            storage: expressionStorage,
+            getCropper: () => globalThis.Cropper,
+            onChanged: (sets) => {
+                if (personas.user_avatar === id) updateExpressionCount(sets);
+                schedulePersonaSide();
+            },
+        });
+    } catch (error) {
+        logError('Opening the expressions window', error);
+    }
+}
 
 const matcher = createKeyMatcher({
     substituteParams,
@@ -91,6 +186,8 @@ function safeRefresh() {
         logError('Refreshing the persona', error);
     }
     refreshBadges();
+    updateExpressionCount();
+    schedulePersonaSide();
 }
 
 function queueRefresh() {
@@ -110,7 +207,9 @@ panel = mountPanel({
             logError('Saving the persona fields', error);
         }
         if ('subbot' in patch) refreshBadges();
+        if ('sideExpressions' in patch) schedulePersonaSide();
     },
+    onOpenExpressions: openExpressions,
 });
 
 try {
@@ -176,6 +275,11 @@ function reapplySpeciesScanText() {
 // and runs before the generation's World Info scan.
 eventSource.on(eventTypes.CHAT_CHANGED, reapplySpeciesScanText);
 eventSource.on(eventTypes.GENERATION_AFTER_COMMANDS, reapplySpeciesScanText);
+
+// The right-side persona portrait follows the last user message (mood) and the scene (outfit).
+for (const type of ['MESSAGE_SENT', 'MESSAGE_RECEIVED', 'MESSAGE_EDITED', 'MESSAGE_DELETED', 'MESSAGE_SWIPED', 'MESSAGE_UPDATED', 'CHAT_CHANGED', 'SETTINGS_UPDATED']) {
+    if (eventTypes[type]) eventSource.on(eventTypes[type], schedulePersonaSide);
+}
 
 /** Names that must never be subbots: the user, {{char}}, and every member of the current group chat. */
 function reservedNames() {

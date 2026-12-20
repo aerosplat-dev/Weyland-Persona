@@ -25,7 +25,7 @@ const FORBIDDEN = [
     { pattern: /position:\s*fixed/, why: 'no position: fixed (the <html> transform quirk breaks it)' },
     { pattern: /\binnerHTML\b|\bouterHTML\b|insertAdjacentHTML/, why: 'DOM is built with createElement/textContent only' },
     { pattern: /saveWorldInfo|\/api\/worldinfo\/edit/, why: 'lorebooks are never written' },
-    { pattern: /\bchat_metadata\b|context\.chat\b|\.chat\.(push|splice)/, why: 'the chat is never touched' },
+    { pattern: /\bchat_metadata\b|\.chat\s*=[^=]|\.chat\??\.(push|splice|pop|shift|unshift|sort|reverse|fill|copyWithin)\b/, why: 'the chat is never written' },
     { pattern: /persona_description\s*=[^=]/, why: 'native text is written only through the textarea input path' },
 ];
 
@@ -41,5 +41,15 @@ test('source files keep the safety invariants', () => {
         if (rel !== 'index.js') {
             assert.doesNotMatch(text, /from\s+['"]\//, `${rel}: core absolute imports appear only in index.js`);
         }
+    }
+});
+
+test('the chat is only ever read as a copy of its tail', () => {
+    const files = sourceFiles(root);
+    const READ = /\(SillyTavern\.getContext\(\)\.chat \?\? \[\]\)\.slice\(/g;
+    for (const file of files) {
+        const text = fs.readFileSync(file, 'utf8').replace(READ, '');
+        const rel = path.relative(root, file);
+        assert.doesNotMatch(text, /\.chat\b(?![A-Za-z_])/, `${rel}: read the chat only as (SillyTavern.getContext().chat ?? []).slice(...)`);
     }
 });
