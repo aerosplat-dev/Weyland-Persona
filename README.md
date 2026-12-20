@@ -73,8 +73,8 @@ panel (persona list, Current Persona fields and Global Settings) into a floating
 can drag by its title bar and resize from the corner. Drag the line between the persona list and
 the persona details (or focus it and use the arrow keys) to change how the width is shared. Close
 the window, or press **Dock** in the drawer, to put the panel back. The window remembers its size,
-position and split on this device. It isn't
-offered on phones or touch screens.
+position and split on this device. Like the other Weyland windows, it keeps the Weyland colours
+whichever theme you use. It isn't offered on phones or touch screens.
 
 ## Tests
 

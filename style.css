@@ -184,6 +184,111 @@
     resize: both;
 }
 
+/*
+ * Like the other Weyland popouts, the Pop Out keeps the Weyland theme's colours on every theme. Core's colour
+ * variables are pinned to the Weyland theme's values here, along with the shared palette some themes repaint
+ * (Aesthetica Light turns --black30a, --white100 and the greys light), so core's persona controls stay readable
+ * on the dark frame.
+ */
+#wtp-popout-window {
+    color-scheme: dark;
+    color: var(--SmartThemeBodyColor);
+    --SmartThemeBodyColor: rgba(170, 63, 63, 1);
+    --SmartThemeEmColor: rgba(145, 145, 145, 1);
+    --SmartThemeUnderlineColor: rgba(146, 85, 175, 1);
+    --SmartThemeQuoteColor: rgba(198, 116, 18, 1);
+    --SmartThemeBlurTintColor: rgba(23, 23, 23, 1);
+    --SmartThemeChatTintColor: rgba(0, 0, 0, 0.8);
+    --SmartThemeUserMesBlurTintColor: rgba(30, 30, 30, 0.9);
+    --SmartThemeBotMesBlurTintColor: rgba(30, 30, 30, 0.9);
+    --SmartThemeShadowColor: rgba(0, 0, 0, 1);
+    --SmartThemeBorderColor: rgba(0, 0, 0, 0.5);
+    --shadowWidth: 5;
+    --SmartThemeCheckboxBgColorR: 170;
+    --SmartThemeCheckboxBgColorG: 63;
+    --SmartThemeCheckboxBgColorB: 63;
+    --SmartThemeCheckboxBgColorA: 1;
+    /* Core works these out on :root, so they are re-declared to use the pinned values. */
+    --SmartThemeCheckboxTickColorValue: calc(((((var(--SmartThemeCheckboxBgColorR) * 299) + (var(--SmartThemeCheckboxBgColorG) * 587) + (var(--SmartThemeCheckboxBgColorB) * 114)) / 1000) - 128) * -1000);
+    --SmartThemeCheckboxTickColor: rgb(var(--SmartThemeCheckboxTickColorValue), var(--SmartThemeCheckboxTickColorValue), var(--SmartThemeCheckboxTickColorValue));
+    --black30a: rgba(0, 0, 0, 0.3);
+    --black50a: rgba(0, 0, 0, 0.5);
+    --black60a: rgba(0, 0, 0, 0.6);
+    --black70a: rgba(0, 0, 0, 0.7);
+    --black90a: rgba(0, 0, 0, 0.9);
+    --white20a: rgba(255, 255, 255, 0.2);
+    --white30a: rgba(255, 255, 255, 0.3);
+    --white50a: rgba(255, 255, 255, 0.5);
+    --white60a: rgba(255, 255, 255, 0.6);
+    --white70a: rgba(255, 255, 255, 0.7);
+    --white100: rgba(255, 255, 255, 1);
+    --grey10: rgb(25, 25, 25);
+    --grey30: rgb(75, 75, 75);
+    --grey30a: rgba(50, 50, 50, 0.3);
+    --grey70: rgb(175, 175, 175);
+    --grey7070a: rgba(175, 175, 175, 0.7);
+    --greyCAIbg: rgb(36, 36, 37);
+    --ivory: rgb(220, 220, 210);
+    --interactable-outline-color: var(--white100);
+    --interactable-outline-color-faint: var(--white20a);
+}
+
+/*
+ * A theme's custom CSS can also restyle core's controls directly (Aesthetica Light makes inputs, checkboxes and
+ * buttons white, with a blue accent). Inside the Pop Out they keep core's own look, so they match the frame.
+ * Two ids outrank the themes' rules, whichever stylesheet loads last. !important only where the theme uses it,
+ * so core's own !important variants (red buttons, toggled buttons) still win.
+ */
+#wtp-popout-portal #wtp-popout-window :is(textarea, select, input[type="text"], input[type="search"], input[type="number"]) {
+    background-color: var(--black30a) !important;
+    color: var(--SmartThemeBodyColor) !important;
+    border: 1px solid var(--SmartThemeBorderColor) !important;
+    border-radius: 5px;
+    box-shadow: none;
+}
+#wtp-popout-portal #wtp-popout-window input[type="checkbox"] {
+    background-color: var(--SmartThemeBodyColor);
+    border: 1px solid var(--SmartThemeBorderColor);
+    outline-color: var(--grey5020a);
+}
+#wtp-popout-portal #wtp-popout-window input[type="checkbox"]:focus-visible {
+    outline-color: var(--interactable-outline-color);
+}
+#wtp-popout-portal #wtp-popout-window input[type="checkbox"]::before {
+    box-shadow: inset 1em 1em var(--SmartThemeCheckboxTickColor) !important;
+}
+#wtp-popout-portal #wtp-popout-window .menu_button {
+    background-color: var(--SmartThemeBlurTintColor);
+    color: var(--SmartThemeBodyColor);
+    border: 1px solid var(--SmartThemeBorderColor);
+    border-radius: 5px;
+}
+#wtp-popout-portal #wtp-popout-window .menu_button:not(.disabled, .red_button, .redWarningBG):is(:hover, .active) {
+    background-color: var(--white30a) !important;
+    color: var(--SmartThemeBodyColor) !important;
+}
+#wtp-popout-portal #wtp-popout-window :is(.red_button, .redWarningBG) {
+    background-color: var(--crimson70a) !important;
+    border-color: var(--SmartThemeBorderColor) !important;
+    color: var(--SmartThemeBodyColor) !important;
+}
+#wtp-popout-portal #wtp-popout-window :is(.red_button, .redWarningBG):hover {
+    background-color: var(--fullred) !important;
+}
+#wtp-popout-portal #wtp-popout-window .standoutHeader {
+    background: linear-gradient(348deg, var(--white30a) 2%, var(--grey30a) 10%, var(--black70a) 95%, var(--SmartThemeQuoteColor) 100%) !important;
+    color: var(--SmartThemeBodyColor) !important;
+    border: 1px solid var(--SmartThemeBorderColor) !important;
+    border-radius: 10px !important;
+    text-shadow: 0 0 calc(var(--shadowWidth) * 1px) var(--SmartThemeShadowColor) !important;
+}
+#wtp-popout-portal #wtp-popout-window .standoutHeader ~ .inline-drawer-content {
+    background-color: var(--black30a) !important;
+}
+#wtp-popout-portal #wtp-popout-window .avatar-container.selected {
+    border-color: rgba(255, 255, 255, 0.7) !important;
+}
+
 .wtp-titlebar {
     min-height: 44px;
     flex: 0 0 auto;

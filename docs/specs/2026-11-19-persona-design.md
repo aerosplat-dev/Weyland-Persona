@@ -393,7 +393,16 @@ Decisions *(my calls unless noted)*:
 - WIM's `dragResize.js` is copied (separate repos), plus `parseGeometry`/`fitGeometry` so the
   window's last size and position (localStorage, per device) come back fitted to the viewport.
   Every session starts docked.
-- Frame and titlebar copy WIM's look; the content keeps core's theme. A container query stacks
+- Frame and titlebar copy WIM's look. The content first kept core's theme, which left core's dark
+  theme text unreadable on the fixed dark frame under light themes. The operator ruled (2026-12-20)
+  that the Pop Out keeps the Weyland theme's colours on every theme, like the other Weyland
+  popouts. So `#wtp-popout-window` pins core's colour variables to the Weyland theme's values, plus
+  the shared palette themes repaint (`--black30a`, `--white100`, the greys), and two-id rules
+  restore core's own look for the controls theme CSS restyles directly (inputs, checkboxes,
+  buttons, red buttons, `.standoutHeader`, the selected avatar). They use `!important` only where
+  the theme does, so core's own `!important` variants still win. The font still follows the theme.
+  Checked live: all 316 visible elements compute the same on Weyland, Aesthetica, Aesthetica Light
+  and Azure (Chromium, WebKit, Firefox), and nothing changed on Weyland itself. A container query stacks
   the two columns when the window is narrower than 760px, and the two columns scroll separately
   when it's wider.
 - Hidden on the mobile query `(max-width: 700px), (pointer: coarse)`; the window docks itself if
