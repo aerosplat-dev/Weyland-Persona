@@ -185,12 +185,13 @@
 }
 
 /*
- * Like the other Weyland popouts, the Pop Out keeps the Weyland theme's colours on every theme. Core's colour
- * variables are pinned to the Weyland theme's values here, along with the shared palette some themes repaint
- * (Aesthetica Light turns --black30a, --white100 and the greys light), so core's persona controls stay readable
- * on the dark frame.
+ * Like the other Weyland popouts, the Pop Out and the Upload Expressions window (with its crop and message
+ * dialogs) keep the Weyland theme's colours on every theme. Core's colour variables are pinned to the Weyland
+ * theme's values here, along with the shared palette some themes repaint (Aesthetica Light turns --black30a,
+ * --white100 and the greys light), so core's controls stay readable on the dark frame.
  */
-#wtp-popout-window {
+#wtp-popout-window,
+#wtp-expr-portal {
     color-scheme: dark;
     color: var(--SmartThemeBodyColor);
     --SmartThemeBodyColor: rgba(170, 63, 63, 1);
@@ -235,58 +236,95 @@
 
 /*
  * A theme's custom CSS can also restyle core's controls directly (Aesthetica Light makes inputs, checkboxes and
- * buttons white, with a blue accent). Inside the Pop Out they keep core's own look, so they match the frame.
- * Two ids outrank the themes' rules, whichever stylesheet loads last. !important only where the theme uses it,
- * so core's own !important variants (red buttons, toggled buttons) still win.
+ * buttons white, with a blue accent). Inside both windows they keep core's own look, so they match the frame.
+ * The :is() scope counts as two ids for either window, which outranks the themes' rules whichever stylesheet
+ * loads last. !important only where the theme uses it, so core's own !important variants (red buttons, the
+ * green lorebook button) still win.
  */
-#wtp-popout-portal #wtp-popout-window :is(textarea, select, input[type="text"], input[type="search"], input[type="number"]) {
+:is(#wtp-popout-portal #wtp-popout-window, #wtp-expr-portal) :is(textarea, select, input[type="text"], input[type="search"], input[type="number"]) {
     background-color: var(--black30a) !important;
     color: var(--SmartThemeBodyColor) !important;
     border: 1px solid var(--SmartThemeBorderColor) !important;
     border-radius: 5px;
     box-shadow: none;
 }
-#wtp-popout-portal #wtp-popout-window input[type="checkbox"] {
+:is(#wtp-popout-portal #wtp-popout-window, #wtp-expr-portal) input[type="checkbox"] {
     background-color: var(--SmartThemeBodyColor);
     border: 1px solid var(--SmartThemeBorderColor);
     outline-color: var(--grey5020a);
 }
-#wtp-popout-portal #wtp-popout-window input[type="checkbox"]:focus-visible {
+:is(#wtp-popout-portal #wtp-popout-window, #wtp-expr-portal) input[type="checkbox"]:focus-visible {
     outline-color: var(--interactable-outline-color);
 }
-#wtp-popout-portal #wtp-popout-window input[type="checkbox"]::before {
+:is(#wtp-popout-portal #wtp-popout-window, #wtp-expr-portal) input[type="checkbox"]::before {
     box-shadow: inset 1em 1em var(--SmartThemeCheckboxTickColor) !important;
 }
-#wtp-popout-portal #wtp-popout-window .menu_button {
+:is(#wtp-popout-portal #wtp-popout-window, #wtp-expr-portal) .menu_button {
     background-color: var(--SmartThemeBlurTintColor);
     color: var(--SmartThemeBodyColor);
     border: 1px solid var(--SmartThemeBorderColor);
     border-radius: 5px;
 }
-#wtp-popout-portal #wtp-popout-window .menu_button:not(.disabled, .red_button, .redWarningBG):is(:hover, .active) {
+:is(#wtp-popout-portal #wtp-popout-window, #wtp-expr-portal) .menu_button:not(.disabled, .red_button, .redWarningBG):is(:hover, .active) {
     background-color: var(--white30a) !important;
+}
+:is(#wtp-popout-portal #wtp-popout-window, #wtp-expr-portal) .menu_button:not(.disabled, .red_button, .redWarningBG, .world_set, .toggleEnabled):is(:hover, .active) {
     color: var(--SmartThemeBodyColor) !important;
 }
-#wtp-popout-portal #wtp-popout-window :is(.red_button, .redWarningBG) {
+:is(#wtp-popout-portal #wtp-popout-window, #wtp-expr-portal) .menu_button.menu_button_default {
+    background-color: var(--SmartThemeBlurTintColor) !important;
+    border-color: var(--SmartThemeBorderColor) !important;
+    color: var(--SmartThemeBodyColor) !important;
+    box-shadow: 0 0 5px var(--white20a) !important;
+}
+:is(#wtp-popout-portal #wtp-popout-window, #wtp-expr-portal) code {
+    background-color: var(--black70a);
+    color: var(--white70a);
+    border: 1px solid var(--SmartThemeBorderColor);
+}
+:is(#wtp-popout-portal #wtp-popout-window, #wtp-expr-portal) :is(.red_button, .redWarningBG) {
     background-color: var(--crimson70a) !important;
     border-color: var(--SmartThemeBorderColor) !important;
     color: var(--SmartThemeBodyColor) !important;
 }
-#wtp-popout-portal #wtp-popout-window :is(.red_button, .redWarningBG):hover {
+:is(#wtp-popout-portal #wtp-popout-window, #wtp-expr-portal) :is(.red_button, .redWarningBG):hover {
     background-color: var(--fullred) !important;
 }
-#wtp-popout-portal #wtp-popout-window .standoutHeader {
+:is(#wtp-popout-portal #wtp-popout-window, #wtp-expr-portal) .standoutHeader {
     background: linear-gradient(348deg, var(--white30a) 2%, var(--grey30a) 10%, var(--black70a) 95%, var(--SmartThemeQuoteColor) 100%) !important;
     color: var(--SmartThemeBodyColor) !important;
     border: 1px solid var(--SmartThemeBorderColor) !important;
     border-radius: 10px !important;
     text-shadow: 0 0 calc(var(--shadowWidth) * 1px) var(--SmartThemeShadowColor) !important;
 }
-#wtp-popout-portal #wtp-popout-window .standoutHeader ~ .inline-drawer-content {
+:is(#wtp-popout-portal #wtp-popout-window, #wtp-expr-portal) .standoutHeader ~ .inline-drawer-content {
     background-color: var(--black30a) !important;
 }
-#wtp-popout-portal #wtp-popout-window .avatar-container.selected {
+:is(#wtp-popout-portal #wtp-popout-window, #wtp-expr-portal) .avatar-container.selected {
     border-color: rgba(255, 255, 255, 0.7) !important;
+}
+/* Theme hover effects on core's icons and buttons (the Aesthetica themes' blue glow, lift and white icons) give
+   way to core's own: no glow or lift, buttons keep their grey filter, icons, persona cards and links keep the
+   colour around them. */
+:is(#wtp-popout-portal #wtp-popout-window, #wtp-expr-portal) :is(.fa-solid, .interactable, .info_button):hover {
+    transform: none !important;
+    filter: none !important;
+}
+:is(#wtp-popout-portal #wtp-popout-window, #wtp-expr-portal) :is(.fa-solid, .interactable, .info_button):not(.menu_button, .world_set, .toggleEnabled):hover,
+:is(#wtp-popout-portal #wtp-popout-window, #wtp-expr-portal) .right_menu_button:not(a) {
+    color: inherit !important;
+}
+:is(#wtp-popout-portal #wtp-popout-window, #wtp-expr-portal) a:is(.fa-solid, .interactable, .info_button):hover {
+    filter: brightness(1.25) !important;
+}
+:is(#wtp-popout-portal #wtp-popout-window, #wtp-expr-portal) .menu_button:not(.disabled):hover {
+    filter: grayscale(0.5) !important;
+}
+:is(#wtp-popout-portal #wtp-popout-window, #wtp-expr-portal) .right_menu_button:hover {
+    filter: brightness(150%) !important;
+}
+:is(#wtp-popout-portal #wtp-popout-window, #wtp-expr-portal) :is(.world_set, .toggleEnabled):hover {
+    color: var(--active) !important;
 }
 
 .wtp-titlebar {
@@ -460,8 +498,8 @@ body.wtp-persona-side #registrar-expressions-container > .registrar-expression-h
     display: none !important;
 }
 
-/* Upload Expressions window: the Pop Out's frame and titlebar; everything inside follows the theme like core's
-   own popups (BlurTint surface, theme text and border colours, core's <code>, .menu_button and font). */
+/* Upload Expressions window: the Pop Out's frame and titlebar, with the Weyland theme's colours pinned like the
+   Pop Out (see above); the content uses core's variables, <code> and .menu_button, and the theme's font. */
 #wtp-expr-portal {
     position: absolute;
     left: 0;
@@ -470,7 +508,6 @@ body.wtp-persona-side #registrar-expressions-container > .registrar-expression-h
     height: 100dvh;
     overflow: hidden;
     z-index: 10010;
-    color: var(--SmartThemeBodyColor);
 }
 
 #wtp-expr-portal .wtp-expr-scrim,
@@ -494,11 +531,6 @@ body.no-blur #wtp-expr-portal .wtp-expr-layer {
     align-items: center;
     justify-content: center;
     padding: 12px;
-}
-
-/* The theme's panel colour instead of the Pop Out's fixed dark gradient. */
-#wtp-expr-portal .wtp-window {
-    background: var(--SmartThemeBlurTintColor);
 }
 
 #wtp-expr-window {

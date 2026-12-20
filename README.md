@@ -51,8 +51,9 @@ the persona list.
 **Expressions.** **Upload Expressions** (under the header fields) opens a window laid out like a
 Registrar character's expression page: Clothed, Underwear and Nude sets of the same 28 expressions.
 Click a tile or drop an image on it, crop it to 768 x 1280 and press **Upload**; each image is saved
-straight away, and the × on a tile removes it. PNG, WebP and AVIF are accepted. The window follows your
-theme; on a computer you can drag it by its title bar and resize it from the corner. On a phone it fills
+straight away, and the × on a tile removes it. PNG, WebP and AVIF are accepted. Like the Pop Out, the
+window keeps the Weyland colours whichever theme you use; on a computer you can drag it by its title bar
+and resize it from the corner. On a phone it fills
 the screen and each set becomes a swipe carousel. The count next to the button shows how many of the
 84 images the persona has. Images are stored next to the downloaded Registrar sets, in the `characters`
 folder, as `Registrar-Persona-` followed by the avatar file name and a short code.

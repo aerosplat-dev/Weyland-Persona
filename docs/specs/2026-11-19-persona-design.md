@@ -399,10 +399,15 @@ Decisions *(my calls unless noted)*:
   popouts. So `#wtp-popout-window` pins core's colour variables to the Weyland theme's values, plus
   the shared palette themes repaint (`--black30a`, `--white100`, the greys), and two-id rules
   restore core's own look for the controls theme CSS restyles directly (inputs, checkboxes,
-  buttons, red buttons, `.standoutHeader`, the selected avatar). They use `!important` only where
-  the theme does, so core's own `!important` variants still win. The font still follows the theme.
-  Checked live: all 316 visible elements compute the same on Weyland, Aesthetica, Aesthetica Light
-  and Azure (Chromium, WebKit, Firefox), and nothing changed on Weyland itself. A container query stacks
+  buttons, red buttons, `.standoutHeader`, the selected avatar, `<code>`), and the Aesthetica themes'
+  hover effects on `.fa-solid` / `.interactable` (blue glow, lift, white text) give way to core's (no
+  glow; buttons keep `grayscale(0.5)`, right-menu buttons `brightness(150%)`, links `brightness(1.25)`,
+  the green lorebook button stays green). They use `!important` only where the theme does, so
+  core's own `!important` variants still win. The font still follows the theme. The Upload
+  Expressions window was pinned the same way later that day (§10). Checked live: all 316 visible
+  elements, and the 38 hoverable ones under a real pointer, compute the same on Weyland, Aesthetica,
+  Aesthetica Light and Azure (Chromium, WebKit, Firefox), and nothing changed on Weyland itself. A
+  container query stacks
   the two columns when the window is narrower than 760px, and the two columns scroll separately
   when it's wider.
 - Hidden on the mobile query `(max-width: 700px), (pointer: coarse)`; the window docks itself if
@@ -506,9 +511,13 @@ page source). **Look (revised 2026-12-20, operator):** the first build copied th
 (colours and Rajdhani font from its `base.css`); the operator asked instead that it fit the Pop Out window
 and follow the system theme. So it uses the Pop Out's frame (shared `.wtp-window` / `.wtp-titlebar`
 classes: crimson border, WEYLAND wordmark, close button; draggable on desktop, full screen at 700px and
-below), and everything inside follows the theme the way core's popups do: `--SmartThemeBlurTintColor`
-surface over a blurred `--black30a` backdrop, theme text/border/quote colours, the inherited font, core's
-`<code>` and `.menu_button` (so theme custom CSS such as Aesthetica's restyles them), no bundled font.
+below), and the content is built from core's variables over a blurred `--black30a` backdrop, with the
+inherited font, core's `<code>` and `.menu_button`, and no bundled font. Later the same day the operator
+ruled that it keeps the Weyland colours on every theme, like the Pop Out and the other Weyland popouts
+(§8): `#wtp-expr-portal` (so the crop and message dialogs too) shares the Pop Out's pinned variables and
+its overrides for theme CSS, and the windows use the frame's dark gradient instead of
+`--SmartThemeBlurTintColor`. Checked live on all four themes in all three engines: the window (624
+visible elements), the message and crop dialogs and their hover states compute the same as on Weyland.
 Clothed / Underwear / Nude Expressions, each a grid of the 28 labels in the Registrar's order
 (`admiration` … `surprise`, the same list as core's and registrar-expressions' defaults). Each tile: the
 label, a round ✕ remove button, a 3:5 thumbnail; an empty tile is dashed with an import icon. Click a
