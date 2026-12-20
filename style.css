@@ -817,6 +817,11 @@ body.wtp-persona-side #registrar-expressions-container > .registrar-expression-h
         border-radius: 0;
     }
 
+    #wtp-expr-portal .wtp-expr-content p {
+        padding-left: 1em;
+        padding-right: 1em;
+    }
+
     #wtp-expr-portal .wtp-expr-grid {
         display: flex;
         flex-wrap: nowrap;
