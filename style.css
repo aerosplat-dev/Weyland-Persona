@@ -695,6 +695,16 @@ body.no-blur #wtp-expr-portal .wtp-expr-layer {
     opacity: 1;
 }
 
+/* Cropper's offsets assume 5px points: centre the 10px ones on the crop box edges. */
+#wtp-expr-portal .wtp-crop-wrap .cropper-point.point-e { right: -5px; margin-top: -5px; }
+#wtp-expr-portal .wtp-crop-wrap .cropper-point.point-w { left: -5px; margin-top: -5px; }
+#wtp-expr-portal .wtp-crop-wrap .cropper-point.point-n { top: -5px; margin-left: -5px; }
+#wtp-expr-portal .wtp-crop-wrap .cropper-point.point-s { bottom: -5px; margin-left: -5px; }
+#wtp-expr-portal .wtp-crop-wrap .cropper-point.point-ne { right: -5px; top: -5px; }
+#wtp-expr-portal .wtp-crop-wrap .cropper-point.point-nw { left: -5px; top: -5px; }
+#wtp-expr-portal .wtp-crop-wrap .cropper-point.point-sw { left: -5px; bottom: -5px; }
+#wtp-expr-portal .wtp-crop-wrap .cropper-point.point-se { right: -5px; bottom: -5px; }
+
 #wtp-expr-portal .wtp-crop-loading {
     position: absolute;
     inset: 0;
