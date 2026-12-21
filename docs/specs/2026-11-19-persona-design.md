@@ -584,3 +584,16 @@ has at least one image, and registrar-expressions' portraits are mounted with a 
   clothed/underwear/nude. Missing outfit → Clothed, missing mood → neutral.
 - Only the newest refresh paints (as theirs). Without uploads, with the box unticked, or with no chat,
   the normal side character shows *(my call)*.
+
+## Docked splitter and option labels (operator, 2026-12-21)
+
+- The list/details splitter also works docked, not only in the Pop Out: one splitter element sits between
+  core's two columns in both places, with its own saved split per place (`Weyland-Persona.dockedSplit`,
+  `Weyland-Persona.popoutSplit`) and its own CSS variable (`--wtp-docked-split` on the block, `--wtp-split`
+  on the window body) so the docked inline value never shadows the window's. Docked, the columns follow
+  the split only above 1000px, where core keeps them side by side; at 1000px and below core stacks them
+  and the splitter is hidden. Minimums: 200px list, 260px details (the drawer is only ~490px wide at 1001px). Docked it follows the theme
+  (body text colour at 22%, since border colours are often invisible on dark panels; `--SmartThemeQuoteColor`
+  on hover/focus/drag); the window keeps crimson. The saved split is the one the layout shows, not the request.
+- Labels: **Use as Subbot** → **Use as subbot when inactive**; **Show on the right while I'm this persona**
+  → **Show on right while active**.

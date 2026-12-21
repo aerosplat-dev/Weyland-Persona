@@ -407,14 +407,15 @@
     min-width: 0;
 }
 
-#wtp-popout-splitter {
+/* List/details splitter, docked or popped out. Docked it follows the theme; the window keeps Weyland's crimson. */
+#wtp-persona-splitter {
     position: relative;
     flex: 0 0 12px;
     align-self: stretch;
     cursor: col-resize;
     touch-action: none;
 }
-#wtp-popout-splitter::before {
+#wtp-persona-splitter::before {
     content: '';
     position: absolute;
     top: 0;
@@ -422,15 +423,42 @@
     left: 5px;
     width: 2px;
     border-radius: 1px;
-    background: rgba(180, 38, 58, 0.28);
+    /* Theme text, faint: border colours are often translucent black, invisible on a dark panel. */
+    background: color-mix(in srgb, var(--SmartThemeBodyColor) 22%, transparent);
     transition: background 120ms;
 }
-#wtp-popout-splitter:hover::before,
-#wtp-popout-splitter.wtp-is-dragging::before,
-#wtp-popout-splitter:focus-visible::before {
+#wtp-persona-splitter:hover::before,
+#wtp-persona-splitter.wtp-is-dragging::before,
+#wtp-persona-splitter:focus-visible::before {
+    background: var(--SmartThemeQuoteColor);
+}
+.wtp-window-body #wtp-persona-splitter::before { background: rgba(180, 38, 58, 0.28); }
+.wtp-window-body #wtp-persona-splitter:hover::before,
+.wtp-window-body #wtp-persona-splitter.wtp-is-dragging::before,
+.wtp-window-body #wtp-persona-splitter:focus-visible::before {
     background: var(--wtp-bright);
 }
-#wtp-popout-splitter:focus-visible { outline: none; }
+#wtp-persona-splitter:focus-visible { outline: none; }
+
+/* Docked: side by side only where core keeps the columns side by side (it stacks them at 1000px and below).
+   The pixel minimums keep the toolbar and the field grid usable at the split's extremes (the drawer is
+   only about half the screen wide: ~490px at 1001px). */
+#persona-management-block.wtp-docked-split > #wtp-persona-splitter { display: none; }
+@media screen and (min-width: 1001px) {
+    #persona-management-block.wtp-docked-split {
+        flex-wrap: nowrap;
+        gap: 0;
+    }
+    #persona-management-block.wtp-docked-split > #wtp-persona-splitter { display: block; }
+    #persona-management-block.wtp-docked-split > .persona_management_left_column {
+        flex: 0 1 calc(var(--wtp-docked-split, 50%) - 6px);
+        min-width: 200px;
+    }
+    #persona-management-block.wtp-docked-split > .persona_management_right_column {
+        flex: 1 1 0;
+        min-width: 260px;
+    }
+}
 .wtp-window-body > #persona-management-block > .persona_management_left_column,
 .wtp-window-body > #persona-management-block > .persona_management_right_column {
     min-height: 0;
@@ -450,7 +478,7 @@
     .wtp-window-body > #persona-management-block > .persona_management_right_column {
         flex: 0 0 auto;
     }
-    #wtp-popout-splitter { display: none; }
+    #wtp-persona-splitter { display: none; }
     .wtp-window-body > #persona-management-block > .persona_management_left_column,
     .wtp-window-body > #persona-management-block > .persona_management_right_column {
         height: auto;

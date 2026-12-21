@@ -6,7 +6,9 @@ Open **Persona Management**. The **Current Persona** panel now has fields instea
 box: **Full Name**, **Age**, **Gender**, **Pronouns**, **Species**, **Degree**, **Description**, and
 **Personality**, **Room**, **Relationships** and **History**, each with an **Exclude** checkbox. Hover the ⓘ icons for
 guidance. The native Persona Description box and the Position selector are hidden; the token
-counter stays and counts the whole assembled persona.
+counter stays and counts the whole assembled persona. On a wide screen, drag the line between the
+persona list and Current Persona (or focus it and use the arrow keys) to change how the width is
+shared; the split is remembered on this device.
 
 ## How it works
 
@@ -37,7 +39,7 @@ species lore then loads without using up its group's single slot, so another spe
 chat can still load, and two variants keyed on the same word still compete as their group intends.
 Only the per-scan entry copies are changed; lorebook files are never written.
 
-**Personas as subbots.** Tick **Use as Subbot** on a persona to make it an NPC while you play
+**Personas as subbots.** Tick **Use as subbot when inactive** on a persona to make it an NPC while you play
 another persona. It gets a line in an always-loaded `[MORE CHARACTERS]` roster (name, species,
 gender, age, degree, plus the subbot-only Room / Location and Summary fields), and its whole persona
 loads whenever its name (or `!name`) comes up in the last two messages, like Weyland's own subbots.
@@ -45,7 +47,7 @@ loads whenever its name (or `!name`) comes up in the last two messages, like Wey
 reminder is left out. The active
 persona and a persona named like the current character are never subbots. Nothing is written to
 a lorebook: the entries are added in memory to each scan. Summary keeps to one line of up to 100
-characters, with a live counter. Personas with Use as Subbot on show a red **S** on their avatar in
+characters, with a live counter. Personas with Use as subbot when inactive on show a red **S** on their avatar in
 the persona list.
 
 **Expressions.** **Upload Expressions** (under the header fields) opens a window laid out like a
@@ -58,11 +60,11 @@ the screen and each set becomes a swipe carousel. The count next to the button s
 84 images the persona has. Images are stored next to the downloaded Registrar sets, in the `characters`
 folder, as `Registrar-Persona-` followed by the avatar file name and a short code.
 
-- **As a subbot:** with **Use as Subbot** on, Registrar Expressions shows the persona's images when
+- **As a subbot:** with **Use as subbot when inactive** on, Registrar Expressions shows the persona's images when
   it speaks in roleplay as `__Name:__` (the first name alone works too, unless two persona subbots
   share it), just as it does for a Registrar character. Uploads or removals
   show after a page reload once that name has already appeared.
-- **On the right while you play the persona:** tick **Show on the right while I'm this persona** and
+- **On the right while you play the persona:** tick **Show on right while active** and
   the right-hand side-character portrait shows your active persona instead of a side character. The
   mood comes from your last message (read by the same classifier the expressions extension uses); the
   outfit follows the main character's portrait, like Registrar side characters. When NSFW is hidden,
@@ -74,7 +76,7 @@ panel (persona list, Current Persona fields and Global Settings) into a floating
 can drag by its title bar and resize from the corner. Drag the line between the persona list and
 the persona details (or focus it and use the arrow keys) to change how the width is shared. Close
 the window, or press **Dock** in the drawer, to put the panel back. The window remembers its size,
-position and split on this device. Like the other Weyland windows, it keeps the Weyland colours
+position and its own split on this device. Like the other Weyland windows, it keeps the Weyland colours
 whichever theme you use. It isn't offered on phones or touch screens.
 
 ## Tests
