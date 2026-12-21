@@ -873,8 +873,9 @@ body.no-blur #wtp-expr-portal .wtp-expr-layer {
         resize: none;
     }
 
+    /* A tall dialog (the crop box on a short screen) stops short of the top and bottom edges and their corners. */
     #wtp-expr-portal .wtp-expr-layer {
-        padding: 0;
+        padding: max(10px, env(safe-area-inset-top)) 0 max(10px, env(safe-area-inset-bottom));
     }
 
     #wtp-expr-portal .wtp-crop-dialog {
@@ -882,6 +883,15 @@ body.no-blur #wtp-expr-portal .wtp-expr-layer {
         height: 100%;
         border: none;
         border-radius: 0;
+    }
+
+    /* Rounded screen corners clip the full-screen title bar, and the safe-area insets don't cover them (zero on
+       iPad, and at the top in a portrait browser): keep the wordmark and the close button out of the curve, like
+       the World Info Monitor. */
+    #wtp-expr-window > .wtp-titlebar {
+        --wtp-corner-top: max(10px, env(safe-area-inset-top));
+        min-height: calc(44px + var(--wtp-corner-top));
+        padding: var(--wtp-corner-top) max(28px, env(safe-area-inset-right)) 0 max(28px, env(safe-area-inset-left));
     }
 
     #wtp-expr-portal .wtp-expr-dialog:not(.wtp-crop-dialog) {

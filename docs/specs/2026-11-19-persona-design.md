@@ -511,8 +511,11 @@ page source). **Look (revised 2026-12-20, operator):** the first build copied th
 (colours and Rajdhani font from its `base.css`); the operator asked instead that it fit the Pop Out window
 and follow the system theme. So it uses the Pop Out's frame (shared `.wtp-window` / `.wtp-titlebar`
 classes: crimson border, WEYLAND wordmark, close button; draggable on desktop, full screen at 700px and
-below), and the content is built from core's variables over a blurred `--black30a` backdrop, with the
-inherited font, core's `<code>` and `.menu_button`, and no bundled font. Later the same day the operator
+below; there the title bar keeps at least 28px from the sides and 10px from the top, or the safe-area inset
+when larger, and the crop and message dialogs stop 10px (or the inset) short of the top and bottom, so rounded
+screen corners don't clip them, as in the World Info Monitor *(operator report, 2026-12-20)*), and
+the content is built from core's variables over a blurred `--black30a` backdrop, with the inherited font,
+core's `<code>` and `.menu_button`, and no bundled font. Later the same day the operator
 ruled that it keeps the Weyland colours on every theme, like the Pop Out and the other Weyland popouts
 (§8): `#wtp-expr-portal` (so the crop and message dialogs too) shares the Pop Out's pinned variables and
 its overrides for theme CSS, and the windows use the frame's dark gradient instead of
