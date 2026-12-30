@@ -19,7 +19,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const sprite = (outfit, label, ext = 'webp') => ({ label, path: `/characters/Registrar-Persona-x/${outfit}/${label}.${ext}` });
 
 test('the 28 labels match registrar-expressions\' defaults, in the Registrar\'s order', () => {
-    const source = fs.readFileSync(path.join(root, '../../../../public/scripts/extensions/registrar-expressions/index.js'), 'utf8');
+    const source = fs.readFileSync(path.join(process.env.WEYLAND_ROOT ?? path.join(root, '../../../..'), 'public/scripts/extensions/registrar-expressions/index.js'), 'utf8');
     const block = source.match(/DEFAULT_EXPRESSION_LABELS = \[([\s\S]*?)\]/)?.[1] ?? '';
     const theirs = [...block.matchAll(/'([a-z]+)'/g)].map(m => m[1]);
     assert.equal(EXPRESSION_LABELS.length, 28);
@@ -300,7 +300,7 @@ test('the right-side option is a store-only flag that survives reconcile', () =>
     assert.equal(toRecord({}).sideExpressions, false);
     assert.equal(toRecord({ sideExpressions: 1 }).sideExpressions, true);
     const previous = toRecord({ fullName: 'Alex', sideExpressions: true });
-    const { record } = reconcile(previous, 'FULL NAME: Sam\n\n====================\nEnd {{user}}\'s Character Info\n====================');
+    const record = reconcile(previous, 'FULL NAME: Sam\n\n====================\nEnd {{user}}\'s Character Info\n====================');
     assert.equal(record.sideExpressions, true);
     assert.equal(record.fullName, 'Sam');
 });

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { toRecord, assemblePersonaBlock, SECRETS_BLOCK, END_MARKER } from '../lib/format.js';
+import { toRecord, assemblePersonaText } from '../lib/format.js';
 import {
     subbotBlock, rosterLine, rosterText, selectSubbots, buildSubbotEntries,
     SUBBOT_WORLD, ROSTER_ORDER, ROSTER_OPEN, ROSTER_CLOSE,
@@ -8,29 +8,27 @@ import {
 
 const alex = toRecord({
     fullName: 'Alexander "{{user}}" Dawson', age: 21, gender: 'Male', pronouns: 'he/him', species: 'Hellhound',
-    degree: 'Biology', description: '{{user}} is tall. <USER> hates mornings.', personality: 'Red hair.',
-    history: 'Grew up in Ohio.', relationships: 'Knows Rosa.', relationshipsExcluded: true,
+    degree: 'Biology', appearance: '{{user}} is tall. <USER> hates mornings.', outfit: 'work boots', personality: 'Red hair.',
+    history: 'Grew up in Ohio.', relationships: 'Knows Rosa.', room: 'Messy.', roomExcluded: true,
     subbot: true, subbotLocation: 'Room 271', subbotSummary: 'Quiet transfer who fixes bikes',
 });
 
-test('subbot block names the persona, drops the secrets block and excluded sections', () => {
+test('subbot block names the persona, keeps its own frame, has every Notes section and no excluded Room', () => {
     const block = subbotBlock(alex, 'Alex');
-    const rule = '='.repeat(20);
-    assert.ok(block.startsWith(`${rule}\nAlex's Character Info\n${rule}\n\nFULL NAME: Alexander "Alex" Dawson\n`));
-    assert.ok(block.endsWith(END_MARKER.replace('{{user}}', 'Alex')));
-    assert.ok(block.includes("[Alex's DESCRIPTION]\nAlex is tall. Alex hates mornings.\n[END Alex's DESCRIPTION]"));
-    assert.ok(block.includes("[Alex's PERSONALITY]\nRed hair.\n[END Alex's PERSONALITY]"));
-    assert.ok(block.includes("[Alex's HISTORY]"));
-    assert.ok(!block.includes('Knows Rosa.'));
-    assert.ok(!block.includes(SECRETS_BLOCK.replaceAll('{{user}}', 'Alex')));
-    assert.ok(!block.includes('PROTECT'));
+    assert.ok(block.startsWith("[ALEX INFO]\nFULL NAME: Alexander \"Alex\" Dawson\n"));
+    assert.ok(block.endsWith("[Appearance]\nAlex is tall. Alex hates mornings.\n\n[Outfit]\nwork boots\n[END ALEX INFO]"));
+    assert.ok(!block.includes('Character Info') && !block.includes('===='));
+    assert.ok(block.includes('[Personality]\nRed hair.'));
+    assert.ok(block.includes('[History]'));
+    assert.ok(block.includes('[Relationships]\nKnows Rosa.'));
+    assert.ok(!block.includes('Messy.'));
     assert.ok(!/\{\{user\}\}|<user>/i.test(block));
     assert.ok(block.includes('{{getvar::21YO}}'), 'other macros stay for core to resolve');
     assert.ok(block.includes('SPECIES: Hellhound\nDEGREE: Biology\nROOM/LOCATION: Room 271\n\n'), 'location right under degree');
     assert.ok(!block.includes('fixes bikes'), 'the summary stays in the roster only');
 });
 test('subbot block replaces {{user}} in any case and keeps $ in names literal', () => {
-    const block = subbotBlock(toRecord({ description: '{{USER}} and {{User}}' }), 'Mo$$');
+    const block = subbotBlock(toRecord({ appearance: '{{USER}} and {{User}}' }), 'Mo$$');
     assert.ok(block.includes('Mo$$ and Mo$$'));
 });
 test('an empty persona has no subbot block', () => {
@@ -160,12 +158,13 @@ test('the active persona is never a subbot: no keyed entry, no roster line, nor 
 });
 test('subbot ROOM/LOCATION: under the last header line when there is no degree, absent when blank', () => {
     assert.ok(subbotBlock(toRecord({ species: 'Fox', subbotLocation: 'Sterling Hall 4B' }), 'Kit')
-        .includes('SPECIES: Fox\nROOM/LOCATION: Sterling Hall 4B\n\n'));
+        .includes('SPECIES: Fox\nROOM/LOCATION: Sterling Hall 4B\n[END'));
     assert.ok(!subbotBlock(toRecord({ species: 'Fox' }), 'Kit').includes('ROOM/LOCATION'));
+    assert.ok(subbotBlock(toRecord({ history: 'Ohio.' }), 'Kit').includes('Ohio.'), 'Notes alone are enough');
     assert.equal(subbotBlock(toRecord({ subbotLocation: 'Room 1' }), 'Kit'), '', 'a location alone is still an empty persona');
 });
 test('the native persona block never carries ROOM/LOCATION', () => {
-    assert.ok(!assemblePersonaBlock(toRecord({ degree: 'Biology', subbot: true, subbotLocation: 'Room 271' })).includes('ROOM/LOCATION'));
+    assert.ok(!assemblePersonaText(toRecord({ degree: 'Biology', subbot: true, subbotLocation: 'Room 271' })).includes('ROOM/LOCATION'));
 });
 test('Room / Location is used exactly as written, in the card and the roster', () => {
     const loc = 'Sterling Hall, Room 270, sharing bathroom with 268';

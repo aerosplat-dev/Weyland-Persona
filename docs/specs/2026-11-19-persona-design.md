@@ -190,6 +190,8 @@ the extension's output and the persistent, backward-compatible form of the perso
 
 ### 4. Reconciliation: native text wins (operator decision)
 
+*(Superseded in part by §11: reading no longer writes the text back.)*
+
 Whenever a persona becomes active (and on startup for the active persona), compare its native
 description with what §5 would assemble from the stored fields.
 
@@ -218,6 +220,8 @@ description with what §5 would assemble from the stored fields.
   here (§6).
 
 ### 5. Assembled persona block
+
+*(Superseded by §11.)*
 
 Built from the stored fields. Each part is included only if non-empty; parts are joined with one
 blank line (`\n\n`); no stray blank lines. Macros are stored literally and resolved by core at
@@ -597,3 +601,98 @@ has at least one image, and registrar-expressions' portraits are mounted with a 
   on hover/focus/drag); the window keeps crimson. The saved split is the one the layout shows, not the request.
 - Labels: **Use as Subbot** → **Use as subbot when inactive**; **Show on the right while I'm this persona**
   → **Show on right while active**.
+
+### 11. One persona with MuseBox (2026-12-30, operator)
+
+Replaces §4's write-back rule, §5's block format and §9's layout. MuseBox is official and read-only to us:
+"strictly only AUGMENT it".
+
+**How MuseBox stores a persona.** `musebox-v1.json` holds a record per persona (`base` = its Persona box,
+`appearance`, outfits, sprite, private notes). The persona description is `describe()` of it: base,
+`[Appearance]`, `[Outfit]`, joined by blank lines. On reading, `hydrate()` accepts the record only if the
+description still *ends* with its Appearance + Outfit; otherwise the whole text lands in the Persona box,
+Appearance empties and a blank "From WeyTav" outfit is put on. Consequences:
+
+- **Nothing may follow the outfit** in the description.
+- **Appearance can't be changed in the description alone.** The record must change in the same step.
+
+**Format** (operator): header lines, free text (`other`), `[Personality]`, `[Room Description]`,
+`[Relationships]`, `[History]`, then MuseBox's `[Appearance]` and `[Outfit]`. No end tags, no Description tags,
+no secrets block. The old Description is now Appearance.
+
+**No end marker** (operator): Weyland has none for the persona, so we don't add one. The duplicate came from our old
+text sitting inside MuseBox's Persona box, with our reconcile adding a second one below it.
+
+**Reading** (`parse.js`): never writes. Every MuseBox save reaches the panel through core's
+`setPersonaDescription()`. Header lines are read one by one (any case, plain ages), unknown lines go to `other`,
+unknown `[Sections]` stay in the section above. `other` has a box only when it has text *(my call: with
+Description gone the text would otherwise be invisible)*.
+
+**Writing** (`museBox.js`, `controller.js`): read the server's version, apply the edited fields to *its* text,
+post library and text together, adopt the result locally, then let core save. In that order this window never
+holds persona text the server doesn't have, so core's `protectPersonas` never sees a conflict. Edits wait for
+500 ms without typing and are flushed before a generation. A field that changed elsewhere since it was edited
+here keeps the other version, with a notice. Without MuseBox (404) the text is written as before.
+
+**Conversion.** On load, every persona still in the old layout is rewritten, inactive ones included (MuseBox
+shows them all). `oldLayout.js` reads it, including text MuseBox added below our end marker, a block wrapped a
+second time, and the pre-2026-12-15 layout. Duplicating a persona also gives the copy its MuseBox record.
+
+**Subbots** (operator) are framed `[ALEX INFO]` … `[END ALEX INFO]` instead of with the persona's `====` lines, the name in
+capitals, exactly like the official subbots. They include the outfit *(my call)*.
+
+**No false "changed elsewhere" warnings** (operator). Core's "Another window changed this persona" came from the old
+version rewriting the text after a MuseBox save; the writing order above ends that. MuseBox's own "Newer version
+saved elsewhere" came from an editor left open with an old snapshot: after each save `museRefresh.js` closes an
+unchanged editor of that persona through `museBack()` and sends the focus event MuseBox refreshes on. Unsaved
+MuseBox work (edits, a save under way, a Muse reply under way or typed question, the sprite studio) is never touched, so a real clash still gets MuseBox's message. No warning is hidden.
+
+**Exclude** stores the section on disk before it leaves the text, because our copy is then the only one.
+
+Dry run over a copy of the live data with MuseBox's real code: 15 of 15 converted, no word lost, outfits, sprites
+and notes identical, nothing else in settings changed. Real MuseBox in Chromium, Firefox and WebKit: saves in both
+directions, no conflicts, no end marker.
+
+### 12. Notes sections and Subbot Extras (2026-12-30, operator)
+
+Changes §11's format. Personality, Relationships and History live in MuseBox's Notes and are left out of the active
+persona by default (MuseBox's Ten-Minute Rule); a subbot always gets them. Each has **Include in Active Persona**, off
+by default, instead of Exclude. Room Description keeps Exclude.
+
+**One home per section** *(my call)*. Included = the section is in the persona text and not in Notes; otherwise it is in
+Notes only. The checkbox is read from where the section is, so two copies can't drift apart, and writing `[Personality]`
+in MuseBox's Persona box (its own placeholder suggests that) simply shows as included. If both places have one, the
+text is shown and the Notes one is left alone; unticking puts ours next to it.
+
+**Notes are private** (`notes.js`). Only our three headers are read. Any other line starting with a `[Header]` ends the section, unlike
+in the persona text, so a player's own `[Plot Ideas]` never reaches a subbot, our store or a log. A bracket line inside one of our own
+fields is written with one leading space so it survives the round trip. The rest of Notes is kept as it is.
+
+**Reading.** Notes aren't in the persona description, so they are read from `/api/settings/musebox`: on every refresh
+of the panel and before each reply. The latter matters for subbots, since MuseBox doesn't announce saving an inactive
+persona. A persona whose text here differs from the
+server's is skipped: Notes only fit the text they were saved with. The store holds a copy for scans and for a Weyland without MuseBox.
+
+**Writing.** Text and Notes go in one request, so a section moving between them can't be lost halfway.
+
+**Conversion.** `notesReady` marks a converted record. Personas we stored without it have the three sections moved to Notes
+once, on load; personas we never stored keep their text. Until then a stored record keeps its old excluded texts.
+
+**Panel.** "Subbot Extras" sits right above Global Settings with core's divider: subbot toggle, Room / Location, Summary,
+Personality, Relationships, History, expressions. Only Room / Location and Summary hide with the toggle off *(my call:
+the rest is also for the active persona)*.
+
+Rehearsed on a copy of the live data: 15 of 15 converted, no word lost, nothing else changed, a second load writes nothing.
+
+**Fix Old Persona Formatting** (operator: a one-time fix for users whose personas MuseBox left in a mess). A button in our
+drawer in the extension settings. Loading already converts *(my call: kept)* every persona
+our extension has data for, broken tags included, and any other with a complete old tag pair or end marker. The button
+takes the rest: damaged personas we have no data for (restored or copied from elsewhere), ones damaged or restored after
+loading, and ones whose conversion failed. Broken means one tag of a pair, another case or quote, the persona's name
+instead of `{{user}}`, or text on the tag's line. It names the personas and asks first. `[Kit's History]` in normal case is the player's own heading.
+
+`readOldLayout` follows the tags one by one instead of peeling blocks off the end. 1.x wrapped the whole persona into
+Description again after every MuseBox save, so a section retyped in the panel existed twice and the older text was
+dropped on conversion; now both are kept, outermost (newest) first, and so is text that was excluded in 1.x while an older copy sat in the text. Of several outfits the last one is worn; MuseBox still
+has the others. Checked with the real 1.x and MuseBox code over thousands of random save and edit rounds, with and without
+damaged tags: no text lost.

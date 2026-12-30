@@ -1,6 +1,6 @@
 // Core modules are imported by absolute URL on purpose: core's index.html sets <base href="/">,
 // so these are the same module instances core loaded, wherever this extension is installed.
-import { extension_prompt_types } from '/script.js';
+import { extension_prompt_types, saveSettings } from '/script.js';
 import * as personas from '/scripts/personas.js';
 import { power_user, persona_description_positions } from '/scripts/power-user.js';
 import * as wi from '/scripts/world-info.js';
@@ -8,10 +8,14 @@ import * as wi from '/scripts/world-info.js';
 import { MODULE_NAME } from './lib/format.js';
 import { createStore } from './lib/store.js';
 import { createController } from './lib/controller.js';
+import { createMuseWriter } from './lib/museBox.js';
+import { refreshMuseBox } from './lib/museRefresh.js';
 import { createKeyMatcher } from './lib/keyMatch.js';
 import { exemptSpeciesEntries } from './lib/groupExemption.js';
 import { buildSubbotEntries } from './lib/subbot.js';
 import { mountPanel } from './lib/ui/panel.js';
+import { SAVE, REPAIR } from './lib/ui/copy.js';
+import { mountSettingsDrawer, repairQuestion } from './lib/ui/settingsDrawer.js';
 import { mountPopout } from './lib/ui/popout.js';
 import { mountSubbotBadges } from './lib/ui/subbotBadges.js';
 import { EXPRESSION_LABELS, OUTFIT_IDS, countImages, isHideNsfw, matchPersona } from './lib/expressions/core.js';
@@ -59,19 +63,60 @@ let badges = { refresh() {} };
 const host = {
     getActiveId: () => personas.user_avatar,
     getPersonaNames: () => power_user.personas,
-    // Core's active value, not the shared textarea, which can be stale mid-switch.
-    getNativeText: () => power_user.persona_description ?? '',
-    getNativeTextOf: (id) => power_user.persona_descriptions?.[id]?.description ?? '',
-    writeNativeText: (text) => dispatchInput('persona_description', text),
+    // For the active persona core's active value, not the shared textarea, which can be stale mid-switch.
+    getNativeTextOf: (id) => (id === personas.user_avatar
+        ? power_user.persona_description : power_user.persona_descriptions?.[id]?.description) ?? '',
+    /** Text the server already has: shown here too, so this window's own saves agree with it. */
+    adoptNativeText: (id, text) => {
+        if (host.getNativeTextOf(id) === text) return;
+        if (id === personas.user_avatar) dispatchInput('persona_description', text);
+        else if (power_user.persona_descriptions?.[id]) power_user.persona_descriptions[id].description = text;
+    },
+    reportSaveError: (error) => {
+        logError('Saving the persona', error);
+        toastr.error(SAVE.failed, SAVE.title);
+    },
+    reportReadError: (error) => logError('Reading MuseBox notes', error),
+    reportRepairError: (error) => logError('Fixing an old persona', error),
+    reportConflict: () => toastr.warning(SAVE.conflict, SAVE.title),
     isPositionDefault: () => power_user.persona_description_position === persona_description_positions.IN_PROMPT,
     lockPosition: () => dispatchInput('persona_description_position', String(persona_description_positions.IN_PROMPT)),
     setSpeciesScanText,
     saveSettings: () => SillyTavern.getContext().saveSettingsDebounced(),
+    /** Resolves to true once settings are on disk; core reports a failure by returning something else. */
+    saveSettingsNow: () => saveSettings(),
     renderFields: (record) => panel.render(record),
+    refreshMuseBox: (id) => {
+        try {
+            refreshMuseBox(document.querySelector('iframe[title="MuseBox"]')?.contentWindow, power_user.personas[id] ?? '');
+        } catch (error) {
+            logError('Refreshing MuseBox', error);
+        }
+    },
 };
 
 const store = createStore(() => SillyTavern.getContext().extensionSettings);
-const controller = createController({ store, host });
+
+/** MuseBox's own save endpoint: an empty payload reads, a version plus library saves (409 = changed meanwhile). */
+async function museRequest(payload = {}) {
+    const response = await fetch('/api/settings/musebox', {
+        method: 'POST',
+        headers: SillyTavern.getContext().getRequestHeaders(),
+        body: JSON.stringify(payload),
+        cache: 'no-store',
+    });
+    if (response.status === 404) return null;
+    if (!response.ok && response.status !== 409) throw new Error(`MuseBox save failed (${response.status})`);
+    return { ...(await response.json()), conflict: response.status === 409 };
+}
+
+const write = createMuseWriter({
+    request: museRequest,
+    getLocalText: host.getNativeTextOf,
+    getName: (id) => power_user.personas[id],
+    saveNow: host.saveSettingsNow,
+});
+const controller = createController({ store, host, write, readMuse: () => museRequest() });
 
 // --- Expression sets (spec §10) ---
 
@@ -226,6 +271,30 @@ try {
     logError('Adding the subbot badges', error);
 }
 
+/** Extension settings: rewrites personas an older version and MuseBox left in a mixed layout, after asking. */
+async function repairPersonas() {
+    try {
+        const names = controller.findOldPersonas().map(({ name }) => name);
+        if (!names.length) {
+            toastr.success(REPAIR.nothing, REPAIR.title);
+            return;
+        }
+        const { callGenericPopup, POPUP_TYPE, POPUP_RESULT } = SillyTavern.getContext();
+        if (await callGenericPopup(repairQuestion(names), POPUP_TYPE.CONFIRM) !== POPUP_RESULT.AFFIRMATIVE) return;
+        const { fixed, failed } = await controller.repairOldPersonas();
+        if (fixed.length) toastr.success(REPAIR.fixed(fixed), REPAIR.title, { escapeHtml: true });
+        if (failed.length) toastr.error(REPAIR.failed(failed), REPAIR.title, { escapeHtml: true });
+    } catch (error) {
+        logError('Fixing old personas', error);
+    }
+}
+
+try {
+    mountSettingsDrawer({ onRepair: repairPersonas });
+} catch (error) {
+    logError('Adding the extension settings', error);
+}
+
 // Desktop pop-out: moves core's Persona Management block (with the fields above) into a floating window.
 try {
     mountPopout();
@@ -267,6 +336,7 @@ document.getElementById('persona_duplicate_button')?.addEventListener('click', (
 eventSource.on(eventTypes.APP_READY, () => {
     appReady = true;
     safeRefresh();
+    controller.convertAll();
 });
 
 /** Puts the species scan text back after core's clearChat() dropped every extension prompt. Not a refresh. */
@@ -283,6 +353,11 @@ function reapplySpeciesScanText() {
 // and runs before the generation's World Info scan.
 eventSource.on(eventTypes.CHAT_CHANGED, reapplySpeciesScanText);
 eventSource.on(eventTypes.GENERATION_AFTER_COMMANDS, reapplySpeciesScanText);
+
+/** Typed text and Notes saved in MuseBox go out with the next message, but never hold up a reply for long. */
+eventSource.on(eventTypes.GENERATION_AFTER_COMMANDS, (type, options, dryRun) => Promise.race([
+    dryRun ? controller.flush() : controller.beforeReply(), new Promise(resolve => setTimeout(resolve, 3000)),
+]));
 
 // The right-side persona portrait follows the last user message (mood) and the scene (outfit).
 for (const type of ['MESSAGE_SENT', 'MESSAGE_RECEIVED', 'MESSAGE_EDITED', 'MESSAGE_DELETED', 'MESSAGE_SWIPED', 'MESSAGE_UPDATED', 'CHAT_CHANGED', 'SETTINGS_UPDATED']) {

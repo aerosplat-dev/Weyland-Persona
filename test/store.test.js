@@ -17,25 +17,25 @@ test('getSettings back-fills missing keys', () => {
 test('store get returns a clone', () => {
     const ext = {};
     const store = createStore(() => ext);
-    store.set('a.png', toRecord({ description: 'D' }));
+    store.set('a.png', toRecord({ appearance: 'D' }));
     const got = store.get('a.png');
-    got.description = 'X';
-    assert.equal(store.get('a.png').description, 'D');
+    got.appearance = 'X';
+    assert.equal(store.get('a.png').appearance, 'D');
     assert.equal(store.get('missing'), null);
 });
 test('store set stores a clone', () => {
     const ext = {};
     const store = createStore(() => ext);
-    const rec = toRecord({ description: 'D' });
+    const rec = toRecord({ appearance: 'D' });
     store.set('a.png', rec);
-    rec.description = 'Y';
-    assert.equal(store.get('a.png').description, 'D');
+    rec.appearance = 'Y';
+    assert.equal(store.get('a.png').appearance, 'D');
 });
 test('store prune removes unknown ids and ignores an empty id list', () => {
     const ext = {};
     const store = createStore(() => ext);
-    store.set('a.png', toRecord({ description: 'A' }));
-    store.set('b.png', toRecord({ description: 'B' }));
+    store.set('a.png', toRecord({ appearance: 'A' }));
+    store.set('b.png', toRecord({ appearance: 'B' }));
     store.prune([]);
     assert.ok(store.get('a.png') && store.get('b.png'));
     store.prune(['a.png']);
@@ -45,7 +45,7 @@ test('store prune removes unknown ids and ignores an empty id list', () => {
 test('store follows a replaced settings object', () => {
     let ext = {};
     const store = createStore(() => ext);
-    store.set('a.png', toRecord({ description: 'A' }));
+    store.set('a.png', toRecord({ appearance: 'A' }));
     ext = {};
     assert.equal(store.get('a.png'), null);
 });

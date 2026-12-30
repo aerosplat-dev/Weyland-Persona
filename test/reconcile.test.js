@@ -1,108 +1,72 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { reconcile } from '../lib/reconcile.js';
-import { toRecord, assemblePersonaBlock, END_MARKER, HISTORY_OPEN, DESCRIPTION_OPEN, DESCRIPTION_CLOSE } from '../lib/format.js';
+import { reconcile, needsConversion, moveToNotes } from '../lib/reconcile.js';
+import { toRecord, assemblePersonaText } from '../lib/format.js';
+import { inText, oldBlock } from './helpers.js';
 
-const desc = (text) => `${DESCRIPTION_OPEN}\n${text}\n${DESCRIPTION_CLOSE}`;
+const ready = (r) => ({ ...toRecord(r), notesReady: true });
 
-test('new persona with empty native stays empty', () => {
-    assert.deepEqual(reconcile(null, ''), { record: toRecord({}), nativeText: '' });
+test('without a store the text is the record', () => {
+    assert.deepEqual(reconcile(null, ''), ready({}));
+    assert.deepEqual(reconcile(null, 'Tall.'), ready({ other: 'Tall.' }));
 });
-test('hand-written native moves into description and gains the end marker', () => {
-    assert.deepEqual(reconcile(null, 'Tall.'), { record: toRecord({ description: 'Tall.' }), nativeText: desc('Tall.') + '\n\n' + END_MARKER });
+test('text edited elsewhere wins; a section it dropped is empty', () => {
+    const prev = ready(inText({ fullName: 'A', personality: 'Old', history: 'H', appearance: 'Tall.', room: 'R' }));
+    const r = reconcile(prev, 'FULL NAME: A\n\n[Personality]\nNew');
+    assert.deepEqual([r.personality, r.history, r.appearance, r.room], ['New', '', '', '']);
 });
-test('matching native returns previous untouched', () => {
-    const prev = toRecord({ fullName: 'A B', age: 21, description: 'Tall.', history: 'H', relationships: 'R' });
-    const text = assemblePersonaBlock(prev);
-    assert.deepEqual(reconcile(prev, text), { record: prev, nativeText: text });
+test('an excluded Room and the store-only fields are kept', () => {
+    const prev = ready({ room: 'Secret', roomExcluded: true, subbot: true, subbotLocation: 'Room 271', subbotSummary: 'Quiet.', sideExpressions: true });
+    assert.deepEqual(reconcile(prev, 'SPECIES: Elf'), { ...prev, species: 'Elf' });
+    const shown = reconcile(prev, '[Room Description]\nOpen');
+    assert.deepEqual([shown.room, shown.roomExcluded], ['Open', false]);
 });
-test('matching native keeps excluded flags', () => {
-    const prev = toRecord({ description: 'D', history: 'Secret', historyExcluded: true });
-    const text = assemblePersonaBlock(prev);
-    assert.deepEqual(reconcile(prev, text).record, prev);
-});
-test('excluded history survives a native-wins reconcile', () => {
-    const prev = toRecord({ description: 'Old', history: 'Secret', historyExcluded: true });
-    const out = reconcile(prev, 'New');
-    assert.equal(out.record.history, 'Secret');
-    assert.equal(out.record.historyExcluded, true);
-    assert.equal(out.record.description, 'New');
-    assert.ok(!out.nativeText.includes(HISTORY_OPEN));
-});
-test('history block in native un-excludes the section', () => {
-    const prev = toRecord({ description: 'D', history: 'Secret', historyExcluded: true });
-    const text = assemblePersonaBlock(toRecord({ description: 'D', history: 'Y' }));
-    const out = reconcile(prev, text);
-    assert.equal(out.record.history, 'Y');
-    assert.equal(out.record.historyExcluded, false);
-});
-test('non-excluded section missing from native becomes empty', () => {
-    const prev = toRecord({ description: 'D', relationships: 'R', history: 'H' });
-    const out = reconcile(prev, 'D');
-    assert.equal(out.record.relationships, '');
-    assert.equal(out.record.history, '');
-    assert.equal(out.record.historyExcluded, false);
-});
-test('edited description in native wins', () => {
-    const prev = toRecord({ fullName: 'A B', description: 'Old' });
-    const out = reconcile(prev, assemblePersonaBlock(toRecord({ fullName: 'A B', description: 'Edited' })));
-    assert.equal(out.record.description, 'Edited');
-    assert.equal(out.record.fullName, 'A B');
-});
-test('excluded personality and room survive a native-wins reconcile', () => {
-    const prev = toRecord({ description: 'Old', personality: 'Red hair.', personalityExcluded: true, room: 'Dorm.', roomExcluded: true });
-    const out = reconcile(prev, 'New');
-    assert.equal(out.record.personality, 'Red hair.');
-    assert.equal(out.record.personalityExcluded, true);
-    assert.equal(out.record.room, 'Dorm.');
-    assert.equal(out.record.roomExcluded, true);
-    assert.equal(out.nativeText, desc('New') + '\n\n' + END_MARKER);
-});
-test('non-excluded personality missing from native becomes empty', () => {
-    const out = reconcile(toRecord({ description: 'D', personality: 'A', room: 'R' }), 'D');
-    assert.equal(out.record.personality, '');
-    assert.equal(out.record.room, '');
-});
-test('subbot settings survive a native-wins reconcile', () => {
-    const prev = toRecord({ description: 'Old', subbot: true, subbotLocation: 'Room 271', subbotSummary: 'Quiet.' });
-    const out = reconcile(prev, 'New');
-    assert.equal(out.record.description, 'New');
-    assert.equal(out.record.subbot, true);
-    assert.equal(out.record.subbotLocation, 'Room 271');
-    assert.equal(out.record.subbotSummary, 'Quiet.');
+test('a record and its own text agree', () => {
+    const prev = ready({ species: 'Elf', other: 'x', room: 'R', roomExcluded: true, history: 'H', personality: 'P', personalityIncluded: true, appearance: 'Tall.', outfit: 'coat', subbot: true });
+    assert.deepEqual(reconcile(prev, assemblePersonaText(prev)), prev);
 });
 
-// --- Stores still in the pre-2026-12-15 shape (appearance, no personality) ---
+// --- Notes ---
 
-test('old store + old text without an Appearance block still converts', () => {
-    const out = reconcile({ fullName: 'Bob', description: 'Chatty.', appearance: '', appearanceExcluded: false }, 'FULL NAME: Bob\n\nChatty.\n\n' + END_MARKER);
-    assert.equal(out.record.personality, 'Chatty.');
-    assert.equal(out.record.description, '');
-    assert.equal(out.record.fullName, 'Bob');
+test('Notes win over our copy; without Notes our copy is used', () => {
+    const prev = ready({ personality: 'Old', history: 'H' });
+    const seen = reconcile(prev, '', '[Personality]\nNew');
+    assert.deepEqual([seen.personality, seen.history, seen.personalityIncluded], ['New', '', false]);
+    assert.equal(reconcile(prev, '').history, 'H');
 });
-test('an excluded old Appearance is not lost: it becomes Description', () => {
-    const prev = { fullName: 'Bob', description: 'D', appearance: 'A', appearanceExcluded: true, room: 'R', roomExcluded: true };
-    const out = reconcile(prev, 'FULL NAME: Bob\n\nD\n\n' + END_MARKER);
-    assert.equal(out.record.description, 'A');
-    assert.equal(out.record.personality, 'D');
-    assert.equal(out.record.room, 'R');
-    assert.equal(out.record.roomExcluded, true);
-    assert.ok(out.nativeText.includes(desc('A')) && !out.nativeText.includes('[{{user}}\'s ROOM]'));
+test('a section is included exactly when the persona text has it', () => {
+    const prev = ready({ personality: 'In Notes' });
+    const on = reconcile(prev, '[Personality]\nIn text', '[Personality]\nIn Notes');
+    assert.deepEqual([on.personality, on.personalityIncluded], ['In text', true]);
+    const off = reconcile(on, '', '[Personality]\nIn Notes');
+    assert.deepEqual([off.personality, off.personalityIncluded], ['In Notes', false]);
 });
-test('an old store whose text happens to assemble the same still converts (no early return)', () => {
-    const prev = { fullName: 'Bob', description: '', appearance: 'Tall.', appearanceExcluded: true };
-    const text = 'FULL NAME: Bob\n\n' + END_MARKER;
-    assert.equal(assemblePersonaBlock(prev), text);
-    const out = reconcile(prev, text);
-    assert.equal(out.record.description, 'Tall.');
-    assert.ok(!('appearance' in out.record));
+test('ticked before anything was written: it stays ticked', () => {
+    const r = reconcile(ready({ historyIncluded: true }), '', '');
+    assert.equal(r.historyIncluded, true);
+    assert.equal(r.history, '');
 });
-test('an old store with text already in the new layout is not swapped', () => {
-    const current = toRecord({ description: 'Tall.', personality: 'Shy.' });
-    const out = reconcile({ description: 'stale', appearance: 'stale' }, assemblePersonaBlock(current));
-    assert.deepEqual(out.record, current);
+
+// --- Conversion ---
+
+test('a 2.1 record: text sections move, excluded ones come along, also after it was read and stored', () => {
+    const stored = { other: '', personality: 'P', personalityExcluded: false, history: 'Secret', historyExcluded: true, relationships: 'gone', relationshipsExcluded: false, room: 'R', roomExcluded: true };
+    const text = '[Personality]\nP';
+    assert.ok(needsConversion(stored, text));
+    const read = reconcile(stored, text);
+    assert.equal(read.notesReady, false);
+    for (const from of [stored, read]) {
+        const r = moveToNotes(reconcile(from, text, ''));
+        assert.deepEqual([r.personality, r.history, r.relationships, r.room], ['P', 'Secret', '', 'R']);
+        assert.ok(!r.personalityIncluded && !r.historyIncluded && r.roomExcluded);
+        assert.ok(!needsConversion(r, ''));
+    }
 });
-test('converting twice changes nothing', () => {
-    const once = reconcile({ description: 'D', appearance: 'A', appearanceExcluded: false }, "D\n\n[{{user}}'s APPEARANCE]\nA\n[END {{user}}'s APPEARANCE]\n\n" + END_MARKER);
-    assert.deepEqual(reconcile(once.record, once.nativeText), once);
+test('Notes a player already wrote are added to, not lost', () => {
+    const r = reconcile({ other: '', history: 'Ours', historyExcluded: true }, '', '[History]\nTheirs');
+    assert.equal(r.history, 'Ours\n\nTheirs');
+});
+test('only personas we stored before 2.2, or old tags, need converting', () => {
+    assert.ok(!needsConversion(null, '[Personality]\nWritten in MuseBox'));
+    assert.ok(needsConversion(null, oldBlock({ PERSONALITY: 'P' })));
 });

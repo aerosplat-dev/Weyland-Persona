@@ -3,30 +3,51 @@
 Structured personas for Weyland Tavern, and World Info that knows the persona's species.
 
 Open **Persona Management**. The **Current Persona** panel now has fields instead of one free-text
-box: **Full Name**, **Age**, **Gender**, **Pronouns**, **Species**, **Degree**, **Description**, and
-**Personality**, **Room**, **Relationships** and **History**, each with an **Exclude** checkbox. Hover the ⓘ icons for
-guidance. The native Persona Description box and the Position selector are hidden; the token
-counter stays and counts the whole assembled persona. On a wide screen, drag the line between the
+box: **Full Name**, **Age**, **Gender**, **Pronouns**, **Species**, **Degree**, then **Room** (with an
+**Exclude** checkbox) and **Appearance**. Further down, **Subbot Extras** holds **Use as subbot when
+inactive**, **Personality**, **Relationships**, **History** and the persona's expressions. Hover the ⓘ icons for guidance. The native Persona Description box and the Position selector are hidden; the
+token counter stays and counts the whole persona. On a wide screen, drag the line between the
 persona list and Current Persona (or focus it and use the arrow keys) to change how the width is
 shared; the split is remembered on this device.
 
 ## How it works
 
-**One assembled block in the native description.** The fields are combined into one persona block
-in a fixed format (header lines, then bracketed Description, Personality, Room, Relationships and History blocks, a
-secrets reminder when History is included, and an end marker), and that block is written into
-SillyTavern's own persona description through the native textarea. Everything that reads the
-native description (prompt building, Weyland-LTM, WeyPhone, Backup/Restore, the Persona Marker QR)
-sees the full block, and with the extension disabled the block simply shows in the native box.
-Age is stored as `{{getvar::NNYO}}`, so it scales with the scenario's school year; only whole
-numbers from 19 to 90 are accepted. The persona's Position is locked to the default slot.
+**The same persona as MuseBox.** The fields and MuseBox show one and the same persona, so you can edit it
+in either place:
 
-**Native text wins.** When a persona becomes active (and on startup), its native description is
-compared with what its stored fields would produce. If they differ, for example after editing the
-native box with the extension disabled or restoring a backup, the native text is read back into
-the fields. Hand-written text the extension can't place lands in Description, so an existing
-persona keeps its text and only gains the end marker. Excluded sections are never lost: their text
-stays stored until you untick Exclude.
+- **Appearance** is MuseBox's Appearance box.
+- **Personality**, **Relationships** and **History** are kept in the persona's Notes in MuseBox, as `[Personality]`,
+  `[Relationships]` and `[History]` sections.
+- The other fields are MuseBox's Persona box, written as header lines (`SPECIES: Elf`) and a
+  `[Room Description]` section. Edit all of it there freely: press Save and the fields follow.
+- Text that fits no field, such as a line you added yourself, shows up in an extra **Other** box. A section
+  with a name of your own stays inside the section above it.
+- Outfits and sprites belong to MuseBox. The outfit your persona wears is sent after Appearance.
+
+**Include in Active Persona.** MuseBox's Ten-Minute Rule says a persona should hold only what others could notice
+within ten minutes of meeting them, so Personality, Relationships and History are left out while you play as the
+persona. Tick **Include in Active Persona** on one to send it with every message: it then moves from Notes into the
+Persona box, and back when you untick it. Subbots always get all three.
+
+**Your other notes stay private.** Only text under those three headers is used. A `[Header]` of your own at the start
+of a line, such as `[Plot Ideas]`, ends the section above it and is never shown here or sent. Notes without a header belong at the top:
+anything written below `[History]` counts as History. Notes aren't in MuseBox's JSON exports or the
+persona **Backup** button's file, MuseBox's Puppet doesn't read them, and Ask Muse sees them only with **+ Notes**.
+
+**Fixing old personas.** Personas from older versions of this extension are put in the current format when the page
+loads. If one still shows leftover tags such as `[{{user}}'s PERSONALITY]`, or its text ended up in the wrong field,
+open **Extensions** > **Weyland Persona** and press **Fix Old Persona Formatting**. It lists the personas it would rewrite
+and asks first; the others are left alone.
+
+If the same field is changed in MuseBox or another window while you type in it here, that version is kept
+and you get a notice. An open MuseBox picks up your changes by itself: if it was showing that persona, it
+goes back to its persona list. Unsaved changes there are left alone; saving them after you changed the same
+persona here is refused with "Newer version saved elsewhere". Copy them, then reopen MuseBox for the current text.
+
+An excluded Room is never lost: its text stays stored until you untick Exclude. Age is stored as
+`{{getvar::NNYO}}`, so it scales with the scenario's school year; only whole numbers from 19 to 90 are
+accepted. The persona's Position is locked to the default slot. With the extension disabled, the persona
+simply shows in the native box.
 
 **Species in World Info scanning.** The Species field is added to every World Info scan as
 scan-only text (never sent to the model), so lore keyed on that species loads as if the species had
@@ -43,14 +64,13 @@ Only the per-scan entry copies are changed; lorebook files are never written.
 another persona. It gets a line in an always-loaded `[MORE CHARACTERS]` roster (name, species,
 gender, age, degree, plus the subbot-only Room / Location and Summary fields), and its whole persona
 loads whenever its name (or `!name`) comes up in the last two messages, like Weyland's own subbots.
-`{{user}}` in its text becomes its own name, Room / Location shows under Degree, and the secrets
-reminder is left out. The active
+`{{user}}` in its text becomes its own name and Room / Location shows under Degree. The active
 persona and a persona named like the current character are never subbots. Nothing is written to
 a lorebook: the entries are added in memory to each scan. Summary keeps to one line of up to 100
 characters, with a live counter. Personas with Use as subbot when inactive on show a red **S** on their avatar in
 the persona list.
 
-**Expressions.** **Upload Expressions** (under the header fields) opens a window laid out like a
+**Expressions.** **Upload Expressions** (in Subbot Extras) opens a window laid out like a
 Registrar character's expression page: Clothed, Underwear and Nude sets of the same 28 expressions.
 Click a tile or drop an image on it, crop it to 768 x 1280 and press **Upload**; each image is saved
 straight away, and the × on a tile removes it. PNG, WebP and AVIF are accepted. Like the Pop Out, the
@@ -85,5 +105,6 @@ whichever theme you use. It isn't offered on phones or touch screens.
 timeout 120 node --max-old-space-size=512 --test
 ```
 
-Run from this folder. The tests cover everything under `lib/`; `index.js` imports core modules by
+Run from this folder. Two tests compare with the installed Weyland Tavern; from a copy elsewhere, set
+`WEYLAND_ROOT` to its `SillyTavern` folder. The tests cover everything under `lib/`; `index.js` imports core modules by
 absolute URL and only runs inside SillyTavern.
